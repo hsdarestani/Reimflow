@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from email.parser import BytesParser
 from email.policy import default
 from http.cookies import SimpleCookie
+from urllib.parse import urlsplit
 
 THEMES = ("original", "studio", "pro")
 DEMO = {
@@ -100,6 +101,19 @@ def initialize(c):
     CREATE TABLE IF NOT EXISTS rf_ec_memberships (
         scope INTEGER NOT NULL, owner INTEGER NOT NULL, access TEXT NOT NULL DEFAULT 'free', verified INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY(scope,owner));
+    CREATE TABLE IF NOT EXISTS rf_ec_live_classes (
+        id INTEGER PRIMARY KEY, scope INTEGER NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL,
+        starts INTEGER NOT NULL, duration INTEGER NOT NULL, seats INTEGER NOT NULL, cents INTEGER NOT NULL,
+        join_url TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'scheduled');
+    CREATE INDEX IF NOT EXISTS rf_ec_live_schedule ON rf_ec_live_classes(scope, starts);
+    CREATE TABLE IF NOT EXISTS rf_ec_live_bookings (
+        class_id INTEGER NOT NULL REFERENCES rf_ec_live_classes(id) ON DELETE CASCADE,
+        owner INTEGER NOT NULL, cents INTEGER NOT NULL, created INTEGER NOT NULL,
+        PRIMARY KEY(class_id,owner));
+    CREATE TABLE IF NOT EXISTS rf_ec_live_chat (
+        id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES rf_ec_live_classes(id) ON DELETE CASCADE,
+        owner INTEGER NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS rf_ec_live_chat_class ON rf_ec_live_chat(class_id,id DESC);
     CREATE TABLE IF NOT EXISTS rf_ec_settings (
         scope INTEGER PRIMARY KEY, commission INTEGER NOT NULL, benefit TEXT NOT NULL, mentorship INTEGER NOT NULL);
     """)
@@ -143,7 +157,23 @@ def seed_challenge(c, scope):
               (scope, title, brief, week, scope, week))
 
 
+def seed_live_demo(c, scope):
+    if c.execute("SELECT 1 FROM rf_ec_live_classes WHERE scope=?",(scope,)).fetchone():
+        return
+    now = int(time.time())
+    c.execute("""INSERT INTO rf_ec_live_classes(scope,title,description,starts,duration,seats,cents)
+                 VALUES(?,?,?,?,?,?,?)""",
+              (scope,"Live-Workshop: Flow im Takt",
+               "Übe Betonung und Pausen in vier Takten. Im Demo-Klassenraum kannst du Fragen schreiben und als Demo-Admin antworten.",
+               now+60,45,20,1900))
+    c.execute("""INSERT INTO rf_ec_live_classes(scope,title,description,starts,duration,seats,cents)
+                 VALUES(?,?,?,?,?,?,?)""",
+              (scope,"Sprechstunde: Deine erste Hook","Bring eine Hook mit und hole dir Feedback zur Struktur.",
+               now+7*86400,30,12,0))
+
+
 def seed_demo(c, scope):
+    seed_live_demo(c,scope)
     seed_curriculum(c, scope)
     seed_challenge(c, scope)
     c.execute("""INSERT INTO rf_ec_challenges(scope,title,brief,week,event_type) VALUES(?,?,?,?, 'competition')""",
@@ -288,6 +318,7 @@ def snapshot(c, scope, user):
     completed = c.execute("SELECT COUNT(*) FROM rf_ec_progress WHERE scope=? AND owner=?", (scope,uid)).fetchone()[0]
     return {"ok":True,"demo":bool(scope),"user":user and {k:user[k] for k in ("id","username","display_name","persona","role")},
             "membership":own,"settings":settings(c,scope),"courses":courses(c,scope,uid,own["access"],is_admin),
+            "live_classes":live_catalog(c,scope,uid,is_admin),
             "beats":catalog(c,scope,uid,own["access"]),"projects":project_data,
             "notes":rows(c,"SELECT word,note FROM rf_ec_notes WHERE scope=? AND owner=? ORDER BY word",(scope,uid)),
             "challenges":rows(c,"SELECT id,title,brief,week,event_type FROM rf_ec_challenges WHERE scope=? ORDER BY week DESC,id DESC LIMIT 12",(scope,)),
@@ -467,11 +498,14 @@ def remove_scope(c, scope):
     for table in ("orders","reports","bookmarks","work","projects","beats","challenges","courses",
                   "memberships","settings","notes"):
         c.execute(f"DELETE FROM rf_ec_{table} WHERE scope=?",(scope,))
+    c.execute("DELETE FROM rf_ec_live_classes WHERE scope=?",(scope,))
     c.execute("DELETE FROM rf_ec_demos WHERE id=?", (scope,))
     return files
 
 
 def remove_user(c, uid):
+    for table in ("live_bookings","live_chat"):
+        c.execute(f"DELETE FROM rf_ec_{table} WHERE owner=? AND class_id IN (SELECT id FROM rf_ec_live_classes WHERE scope=0)", (uid,))
     files = [r[0] for r in c.execute(
         "SELECT recording FROM rf_ec_projects WHERE scope=0 AND owner=? AND recording IS NOT NULL", (uid,))]
     files += [r[0] for r in c.execute(
@@ -512,11 +546,144 @@ def demo_action(h, p, route, scope, token, d):
     p.respond(h,200,{"ok":True},demo_cookie(token+"."+role,h))
 
 
+def live_status(row, now):
+    if row["status"]=="cancelled":
+        return "cancelled"
+    if now >= row["starts"]+row["duration"]*60:
+        return "ended"
+    if now >= row["starts"]-600:
+        return "open"
+    return "scheduled"
+
+
+def live_catalog(c, scope, uid, is_admin):
+    now = int(time.time())
+    classes = rows(c, """SELECT cl.id,cl.title,cl.description,cl.starts,cl.duration,cl.seats,cl.cents,cl.status,
+                              slot.cents AS booked_cents,
+                              (SELECT COUNT(*) FROM rf_ec_live_bookings WHERE class_id=cl.id) AS booked_seats
+                         FROM rf_ec_live_classes cl LEFT JOIN rf_ec_live_bookings slot
+                            ON slot.class_id=cl.id AND slot.owner=?
+                         WHERE cl.scope=? AND (? OR slot.owner IS NOT NULL OR
+                               (cl.status='scheduled' AND cl.starts+cl.duration*60>?))
+                         ORDER BY cl.starts,cl.id LIMIT 100""", (uid,scope,is_admin,now))
+    for item in classes:
+        item["state"] = live_status(item,now)
+    return classes
+
+
+def participant_class(c, scope, user, cid, now):
+    if not user:
+        raise Problem(401,"Melde dich für den Klassenraum an.")
+    row = entity(c,"live_classes",scope,cid)
+    if user["role"]!="admin" and not c.execute("SELECT 1 FROM rf_ec_live_bookings WHERE class_id=? AND owner=?",
+                                               (row["id"],user["id"])).fetchone():
+        raise Problem(403,"Reserviere zuerst einen Platz für diesen Termin.")
+    status = live_status(row,now)
+    if status!="open":
+        message = {"scheduled":"Der Raum öffnet zehn Minuten vor Beginn.",
+                   "cancelled":"Dieser Termin wurde abgesagt.",
+                   "ended":"Dieser Termin ist beendet."}
+        raise Problem(409,message[status])
+    return row
+
+
+def class_room(c, scope, user, cid):
+    row = participant_class(c,scope,user,cid,int(time.time()))
+    messages = rows(c,"""SELECT id,owner,body,created FROM rf_ec_live_chat WHERE class_id=?
+                         ORDER BY id DESC LIMIT 50""",(row["id"],))
+    for item in messages:
+        item["name"] = author(c,scope,item["owner"]).get("display_name","Reimflow")
+        item.pop("owner")
+    return {"ok":True,"title":row["title"],"join_url":row["join_url"],"messages":list(reversed(messages))}
+
+
+def live_admin(c, scope, route, d):
+    if route=="admin-live-cancel":
+        row = entity(c,"live_classes",scope,d.get("id"))
+        c.execute("UPDATE rf_ec_live_classes SET status='cancelled' WHERE id=?",(row["id"],))
+        return {}
+    if route!="admin-live-class":
+        raise Problem(404,"Aktion nicht gefunden.")
+    now = int(time.time())
+    title = content(d,"title",100)
+    description = content(d,"description",1500)
+    starts = integer(d.get("starts"),1,now+366*86400)
+    duration = integer(d.get("duration"),10,240)
+    seats = integer(d.get("seats"),1,500)
+    cents = integer(d.get("cents"),0,200000)
+    url = content(d,"join_url",1000,False)
+    if url:
+        try:
+            link = urlsplit(url)
+            host = link.hostname or ""
+            paths = {"meet.google.com":r"/[a-z]{3}-[a-z]{4}-[a-z]{3}",
+                     "teams.microsoft.com":r"/l/meetup-join/.+",
+                     "meet.jit.si":r"/[^/]+"}
+            rule = paths.get(host)
+            if host=="zoom.us" or host.endswith(".zoom.us"):
+                rule = r"/(?:j|my)/[^/]+"
+            supported = (not any(ch.isspace() or ord(ch)<32 for ch in url) and link.scheme=="https" and
+                         not link.username and not link.password and link.port in (None,443) and
+                         rule and re.fullmatch(rule,link.path.rstrip("/")))
+        except ValueError:
+            supported = False
+        if not supported:
+            raise Problem(400,"Verwende einen HTTPS-Teilnahmelink von Zoom, Google Meet, Teams oder Jitsi.")
+    if not scope and not url:
+        raise Problem(400,"Hinterlege einen Video-Teilnahmelink für den Termin.")
+    values = (title,description,starts,duration,seats,cents,url)
+    if d.get("id"):
+        row = entity(c,"live_classes",scope,d["id"])
+        if row["status"]=="cancelled" or live_status(row,now)=="ended":
+            raise Problem(409,"Abgesagte und beendete Termine können nicht bearbeitet werden.")
+        reserved = c.execute("SELECT COUNT(*) FROM rf_ec_live_bookings WHERE class_id=?",(row["id"],)).fetchone()[0]
+        if seats<reserved:
+            raise Problem(409,"Die Platzzahl darf gebuchte Plätze nicht unterschreiten.")
+        if reserved and (starts!=row["starts"] or duration!=row["duration"]):
+            raise Problem(409,"Sage den bestehenden Termin ab und erstelle einen Ersatztermin.")
+        c.execute("""UPDATE rf_ec_live_classes SET title=?,description=?,starts=?,duration=?,seats=?,cents=?,join_url=?
+                     WHERE id=?""",(*values,row["id"]))
+        return {"id":row["id"]}
+    if starts<now:
+        raise Problem(400,"Wähle einen zukünftigen Beginn.")
+    if c.execute("SELECT COUNT(*) FROM rf_ec_live_classes WHERE scope=? AND starts>=?",(scope,now)).fetchone()[0]>=100:
+        raise Problem(409,"Zu viele geplante Termine.")
+    cid = c.execute("""INSERT INTO rf_ec_live_classes(scope,title,description,starts,duration,seats,cents,join_url)
+                       VALUES(?,?,?,?,?,?,?,?)""",(scope,*values)).lastrowid
+    return {"id":cid}
+
+
+def book_class(c, scope, uid, d):
+    now = int(time.time())
+    row = entity(c,"live_classes",scope,d.get("id"))
+    cid = row["id"]
+    if live_status(row,now) in ("cancelled","ended"):
+        raise Problem(409,"Dieser Termin kann nicht mehr gebucht werden.")
+    existing = c.execute("SELECT 1 FROM rf_ec_live_bookings WHERE class_id=? AND owner=?",(cid,uid)).fetchone()
+    if existing:
+        return {"id":cid}
+    confirmed_price = integer(d.get("cents"),0,200000)
+    if confirmed_price!=row["cents"] or d.get("accept") is not True:
+        raise Problem(409,"Bestätige die aktuellen Buchungsdaten.")
+    used = c.execute("SELECT COUNT(*) FROM rf_ec_live_bookings WHERE class_id=?",(cid,)).fetchone()[0]
+    if used>=row["seats"]:
+        raise Problem(409,"Alle Plätze für diesen Termin sind vergeben.")
+    c.execute("INSERT INTO rf_ec_live_bookings VALUES(?,?,?,?)",(cid,uid,confirmed_price,now))
+    return {"id":cid}
+
+
 def update(c, p, written, discard, scope, user, route, d, uploads):
     uid = user["id"]
     is_admin = user["role"] == "admin"
     own = membership(c,scope,uid)
     result = {}
+    if route == "live-book":
+        return book_class(c,scope,uid,d)
+    if route == "live-message":
+        room = participant_class(c,scope,user,d.get("id"),int(time.time()))
+        c.execute("INSERT INTO rf_ec_live_chat(class_id,owner,body,created) VALUES(?,?,?,?)",
+                  (room["id"],uid,content(d,"body",600),int(time.time())))
+        return {}
     if route == "project":
         bid = int(d.get("beat_id") or 0) or None
         if bid:
@@ -671,6 +838,8 @@ def update(c, p, written, discard, scope, user, route, d, uploads):
 
 
 def admin(c, scope, uid, route, d):
+    if route in ("admin-live-class","admin-live-cancel"):
+        return live_admin(c,scope,route,d)
     if route == "admin-course":
         values = (content(d,"title",100),choice(d.get("level"),("anfänger","mittelstufe","fortgeschritten")),
                   content(d,"description",1000),choice(d.get("access"),("free","premium","exclusive")))
@@ -813,8 +982,21 @@ def handle(h,p,path):
                 with p.connection() as c:
                     if not c.execute("SELECT 1 FROM rf_ec_challenges WHERE scope=? AND week=?",(scope,week_start())).fetchone():
                         seed_challenge(c,scope)
+                    if scope and not c.execute("SELECT 1 FROM rf_ec_live_classes WHERE scope=?",(scope,)).fetchone():
+                        if not c.in_transaction:
+                            c.execute("BEGIN IMMEDIATE")
+                        seed_live_demo(c,scope)
                     data = snapshot(c,scope,user)
                 p.respond(h,200,data)
+            elif re.fullmatch(r"classroom/[0-9]+",route):
+                with p.connection() as c:
+                    payload = class_room(c,scope,user,route.split("/")[1])
+                p.respond(h,200,payload)
+            elif re.fullmatch(r"admin-class/[0-9]+",route):
+                allowed(bool(user and user["role"]=="admin"))
+                with p.connection() as c:
+                    row = entity(c,"live_classes",scope,route.split("/")[1])
+                p.respond(h,200,{"ok":True,"class":dict(row)})
             elif re.fullmatch(r"(download|preview|cover|recording|performance)/[0-9]+",route):
                 media(h,p,route,scope,user)
             else:
@@ -847,6 +1029,8 @@ def handle(h,p,path):
             p.respond(h,200,{"ok":True,**text_feedback(d,p)})
             return
         allowed(not p.mail_enabled() or user["email_verified"],"Bitte bestätige zuerst deine E-Mail.")
+        if route=="live-message" and not p.request_allowed(h,f"live-chat-{scope}-{user['id']}",12,60):
+            raise Problem(429,"Bitte warte einen Moment, bevor du erneut schreibst.")
         discard = []
         with write_transaction(p) as (c,written):
             result = update(c,p,written,discard,scope,user,route,d,uploads)

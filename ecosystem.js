@@ -13,7 +13,10 @@
   let page = "home", data = null, loadId = 0, selectedCourse = 0, selectedLesson = 0;
   let marketKey = "", marketGenre = "", marketMood = "", marketBpm = "", marketFavorites = false, beatFocus = 0;
   let draft = emptyProject(), rec = null, recording = null, recordingUrl = "", loading = null;
-  let rhymeSequence = 0;
+  let rhymeSequence = 0, roomGeneration = 0, roomTimer = 0;
+  const liveDates = new Intl.DateTimeFormat("de-DE",{weekday:"short",day:"numeric",month:"short",
+    hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
+  const liveState = {scheduled:"Geplant",open:"Raum geöffnet",cancelled:"Abgesagt",ended:"Beendet"};
   const text = value => esc(value).replace(/\n/g,"<br>");
   const list = (items, renderer, empty) => items.length ? items.map(renderer).join("") : '<p class="ec-muted">'+esc(empty)+'</p>';
   const heading = (title, description = "", tools = "") => '<header class="ec-heading"><div><h1>'+esc(title)+'</h1>'+(description?'<p>'+esc(description)+'</p>':'')+'</div>'+tools+'</header>';
@@ -41,7 +44,14 @@
     clearTimeout(window.ecToast);
     window.ecToast = setTimeout(()=>node.classList.remove("show"),4000);
   }
+  function stopRoom() {
+    clearInterval(roomTimer);
+    roomGeneration++;
+  }
+  dialog.addEventListener("close",stopRoom);
+
   function viewDialog(title, body) {
+    stopRoom();
     dialog.innerHTML = '<header class="ec-dialog-header"><h2>'+esc(title)+'</h2>'+btn("Schließen","close")+'</header>'+body;
     if (!dialog.open) dialog.showModal();
   }
@@ -101,7 +111,9 @@
   }
   function academy() {
     const course = data.courses.find(item=>item.id===selectedCourse);
-    if (!course) return heading("Rap Academy","Kurse, Übungen und Feedback für deinen nächsten Part.",nav("Zum Creator Hub","hub"))+
+    if (!course) return heading("Rap Academy","Lerne Rap-Technik im eigenen Tempo oder trainiere in einem Live-Kurs.",nav("Zum Creator Hub","hub"))+
+      liveSection()+
+      '<h2 class="ec-section-heading">Kurse zum Selbstlernen</h2>'+
       '<div class="ec-metrics"><span><strong>'+data.completed+'</strong> Lektionen</span><span><strong>'+data.xp+'</strong> XP</span><span><strong>'+data.level+'</strong> Level</span></div>'+
       '<div class="ec-course-list">'+list(data.courses,c=>'<article class="ec-course"><small>'+esc(levels[c.level])+' · '+esc(access[c.access])+'</small><h2>'+esc(c.title)+'</h2><p>'+esc(c.description)+'</p><progress max="'+Math.max(1,c.lessons.length)+'" value="'+c.lessons.filter(x=>x.completed).length+'"></progress><p>'+c.lessons.length+' Lektionen</p>'+btn(c.locked?"Kurs ansehen":"Kurs öffnen","course",c.id,true)+'</article>',"Aktuell keine Kurse.")+'</div>';
     const lesson = course.lessons.find(item=>item.id===selectedLesson) || course.lessons[0];
@@ -115,6 +127,101 @@
         (course.enrolled?form("complete",'<input type="hidden" name="course_id" value="'+course.id+'"><input type="hidden" name="lesson_id" value="'+lesson.id+'">'+
           area("Deine Zeilen","answer","","required maxlength=6000")+ '<div class="ec-actions">'+btn("Feedback zur Übung","lesson-feedback")+
           (lesson.completed?stateTag("Abgeschlossen"):submit("Lektion abschließen"))+'</div><div class="ec-analysis" aria-live="polite"></div>'):""):""))+'</article></div>';
+  }
+  function getLiveClass(id) {
+    return (data.live_classes||[]).find(item=>item.id===Number(id));
+  }
+  function timeTag(item) {
+    const date=new Date(item.starts*1000);
+    return '<time datetime="'+date.toISOString()+'">'+esc(liveDates.format(date))+'</time>';
+  }
+  function liveSection() {
+    return '<section class="ec-live-section" aria-labelledby="ec-live-title"><h2 id="ec-live-title">Live-Kurse</h2>'+
+      '<div class="ec-course-list">'+list(data.live_classes||[],item=>{
+        const booked=item.booked_cents!==null;
+        const canBook=["scheduled","open"].includes(item.state) && item.booked_seats<item.seats;
+        const available=Math.max(0,item.seats-item.booked_seats);
+        const price=item.cents>0?"Demo · "+money(item.cents):"Kostenlos";
+        return '<article class="ec-live-class"><header>'+timeTag(item)+stateTag(liveState[item.state])+'</header>'+
+          '<h3>'+esc(item.title)+'</h3><p>'+text(item.description)+'</p><p class="ec-muted">'+item.duration+' Min. · '+available+' freie Plätze</p>'+
+          '<div class="ec-actions"><strong>'+esc(price)+'</strong>'+
+          (booked?('<span class="ec-state">Platz gebucht</span>'+
+            (["cancelled","ended"].includes(item.state)?"":btn("Klassenraum öffnen","live-room",item.id,true))):
+            (canBook?btn(item.cents?"Demo-Platz buchen":"Kostenlos anmelden","live-checkout",item.id,true):""))+
+          '</div></article>';
+      },"Aktuell sind keine Live-Termine ausgeschrieben.")+'</div></section>';
+  }
+  function liveCheckout(item) {
+    if (!auth() || !item) return;
+    const details = '<p><strong>'+esc(item.title)+'</strong><br>'+timeTag(item)+' · '+item.duration+' Min.</p>';
+    viewDialog(item.cents?"Demo-Platz buchen":"Kostenlos anmelden",details+
+      (item.cents?'<p>Gesamtbetrag in der Sandbox: <strong>'+money(item.cents)+'</strong>. Es wird kein Geld eingezogen.</p>':'<p>Der Termin ist kostenlos.</p>')+
+      form("live-book",'<input type="hidden" name="id" value="'+item.id+'"><input type="hidden" name="cents" value="'+item.cents+'">'+
+        '<label class="ec-check"><input type="checkbox" name="accept" required>Ich möchte an diesem Termin teilnehmen.</label>'+
+        submit(item.cents?"Demo-Buchung bestätigen":"Platz bestätigen")));
+  }
+  async function getLive(route) {
+    const response=await fetch(api+route,{credentials:"same-origin",cache:"no-store"});
+    const payload=await response.json();
+    if (!response.ok) throw Error(payload.message||"Live-Kurs vorübergehend nicht verfügbar.");
+    return payload;
+  }
+  async function enterRoom(id) {
+    if (!auth()) return;
+    const attempt=roomGeneration;
+    const item=await getLive("classroom/"+Number(id));
+    if (roomGeneration!==attempt) return;
+    const conference=item.join_url?
+      '<a class="ec-btn ec-primary" href="'+esc(item.join_url)+'" target="_blank" rel="noopener noreferrer">Video-Klasse öffnen</a>':
+      '<p class="ec-muted">Demo-Klassenraum. Wechsle zur Demo-Rolle Admin, um auf eine Frage zu antworten.</p>';
+    viewDialog(item.title,conference+'<h3 class="ec-section-heading">Kurschat</h3>'+
+      '<ol class="ec-room-history" aria-label="Kurschat"></ol><p id="ec-room-status" role="status"></p>'+
+      form("live-message",'<input type="hidden" name="id" value="'+Number(id)+'">'+
+        field("Frage oder Nachricht","body","","required maxlength=600")+submit("Senden")));
+    const generation=roomGeneration;
+    showChat(item.messages);
+    const refresh=async()=>{
+      if (!dialog.open || roomGeneration!==generation || document.hidden) return;
+      try {
+        const updated=await getLive("classroom/"+Number(id));
+        if (roomGeneration===generation && dialog.open) showChat(updated.messages);
+      } catch(error) {
+        if (roomGeneration===generation) {
+          stopRoom();
+          $("#ec-room-status").textContent=error.message;
+          const chatForm=$('[data-action="live-message"]',dialog);
+          chatForm?.querySelector("button[type=submit]")?.setAttribute("disabled","");
+          $('a[target="_blank"]',dialog)?.remove();
+        }
+      }
+    };
+    roomTimer=setInterval(refresh,6000);
+  }
+  function showChat(entries) {
+    const history=$(".ec-room-history",dialog);
+    if (!history) return;
+    const last=String(entries.at(-1)?.id||0);
+    if (history.dataset.last===last && history.children.length===(entries.length||1)) return;
+    const nearEnd=history.scrollHeight-history.scrollTop-history.clientHeight<48;
+    history.innerHTML=entries.length?entries.map(msg=>'<li><strong>'+esc(msg.name)+'</strong><p>'+text(msg.body)+'</p></li>').join(""):
+      '<li class="ec-muted">Noch keine Nachrichten.</li>';
+    history.dataset.last=last;
+    if (nearEnd) history.scrollTop=history.scrollHeight;
+  }
+  async function editLiveClass(id) {
+    const item=id? (await getLive("admin-class/"+Number(id))).class : null;
+    const start=item?new Date(item.starts*1000):new Date(Date.now()+3600*1000);
+    const local=new Date(start.getTime()-start.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    viewDialog(item?"Live-Termin bearbeiten":"Live-Termin erstellen",form("admin-live-class",
+      '<input type="hidden" name="id" value="'+(item?.id||"")+'">'+
+      field("Titel","title",item?.title,"required maxlength=100")+area("Beschreibung","description",item?.description,"required maxlength=1500")+
+      field("Beginn (deine lokale Zeit)","local_start",local,'type="datetime-local" required')+
+      '<div class="ec-form-grid">'+field("Dauer in Minuten","duration",item?.duration??45,'type="number" min="10" max="240" required')+
+      field("Plätze","seats",item?.seats??20,'type="number" min="1" max="500" required')+'</div>'+
+      field("Demo-Preis in € (0 = kostenlos)","price",item?item.cents/100:0,'type="number" min="0" max="2000" step="0.01" required')+
+      field("Teilnahmelink","join_url",item?.join_url,'type="url" maxlength=1000'+(data.demo?"":" required"))+
+      '<p class="ec-muted">Aktiviere einen Warteraum oder beschränke den Zutritt beim Videoanbieter auf eingeladene Personen. Verwende den Link für Teilnehmende.</p>'+
+      submit("Termin speichern")));
   }
   function beatOptions(selected) {
     const available = data.beats.filter(b=>!b.locked && (b.status==="published"||b.owner===data.user?.id));
@@ -289,6 +396,11 @@
         list(data.courses,c=>'<div class="ec-row"><span>'+esc(c.title)+'</span><div class="ec-actions">'+
         btn("Bearbeiten","admin-course",c.id)+btn("Lektion hinzufügen","admin-lesson",c.id)+'</div></div>'+
         (c.lessons.length?'<div class="ec-list">'+c.lessons.map(l=>btn(l.title,"admin-edit-lesson",l.id)).join("")+'</div>':""),"Keine Kurse."))+
+      adminBlock("Live-Kurse",btn("Live-Termin erstellen","admin-live-edit")+
+        list(data.live_classes||[],item=>'<div class="ec-row"><div><strong>'+esc(item.title)+'</strong><br>'+timeTag(item)+'<br>'+item.booked_seats+'/'+item.seats+' gebucht</div>'+
+          '<div class="ec-actions">'+stateTag(liveState[item.state])+
+          (["cancelled","ended"].includes(item.state)?"":
+            btn("Bearbeiten","admin-live-edit",item.id)+btn("Raum öffnen","live-room",item.id)+btn("Absagen","admin-live-cancel",item.id))+'</div></div>',"Keine Live-Termine."))+
       adminBlock("Wochen-Challenge",form("admin-challenge",field("Titel","title","","required maxlength=100")+
         area("Aufgabe","brief","","required maxlength=1300")+select("Format","event_type",{weekly:"Wochen-Challenge",competition:"Community-Wettbewerb"},"weekly")+submit("Veröffentlichen")))+
       adminBlock("Beat-Moderation",list(mod.beats,b=>'<div class="ec-row"><div><strong>'+esc(b.title)+'</strong><br>'+stateTag(b.status)+'</div>'+
@@ -466,6 +578,7 @@
     "listing-withdraw":["listing-withdraw","id",{},"Dieses Angebot zurückziehen?"],
     "admin-beat-publish":["admin-beat","id",{status:"published"}],"admin-beat-hide":["admin-beat","id",{status:"withdrawn"}],
     "admin-report":["admin-report","id",{status:"resolved"}],
+    "admin-live-cancel":["admin-live-cancel","id",{},"Diesen Live-Termin absagen?"],
     "admin-refund":["admin-order","id",{status:"refunded"},"Demo-Transaktion erstatten?"],
     "admin-resolution":["admin-order","id",{status:"active"}]
   };
@@ -552,6 +665,9 @@
         area("Warum meldest du diesen Beat?","reason","","required maxlength=500")+submit("Meldung senden")));
     },
     challenge:id=>{if(auth())submitWork(Number(id));},
+    "live-checkout":id=>liveCheckout(getLiveClass(id)),
+    "live-room":enterRoom,
+    "admin-live-edit":editLiveClass,
     "admin-course":id=>editCourse(Number(id)),
     "admin-lesson":id=>editLesson(Number(id)),
     "admin-edit-lesson":id=>editLesson(0,Number(id)),
@@ -601,11 +717,22 @@
         payload=new FormData(f);payload.set("rights",values.rights?"yes":"no");
       }
       if(action==="project") payload=draft;
+      if(action==="admin-live-class") {
+        payload={...values,starts:Math.floor(new Date(values.local_start).getTime()/1000),cents:Math.round(Number(values.price)*100)};
+        if (!Number.isFinite(payload.starts)) throw Error("Wähle ein gültiges Datum.");
+      }
+      if(action==="live-message") {
+        await request(action,payload);
+        f.elements.body.value="";
+        showChat((await getLive("classroom/"+Number(values.id))).messages);
+        return;
+      }
       const result=await request(action,payload);
       if(action==="project") draft.id=result.id;
       if(dialog.open) dialog.close();
       await load();
-      message(action==="purchase"?"Demo-Lizenz in deiner Bibliothek gespeichert.":"Gespeichert.");
+      message(action==="purchase"?"Demo-Lizenz in deiner Bibliothek gespeichert.":
+        action==="live-book"?"Dein Platz ist bestätigt.":"Gespeichert.");
     } catch(error) { failure(error,$(".ec-form-message",f)); }
     finally {button.disabled=false;}
   });

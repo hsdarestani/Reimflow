@@ -143,3 +143,43 @@ class EcosystemTests(unittest.TestCase):
         self.assertEqual(self.data()["work"],[])
         self.request("moderate",{"kind":"beat","id":1},admin,401)
         self.request("ec/work-withdraw",{"id":item["id"]},fan,403)
+
+    def test_live_class_sandbox_capacity_and_private_video_link(self):
+        from time import time
+        fan = self.demo("fan")
+        admin = self.demo("admin",fan)
+        creator = self.demo("creator",fan)
+        external = self.demo("fan")
+        url = "https://meet.google.com/abc-defg-hij"
+        values = {"title":"Live Flow", "description":"Vortrag und Übungen für vier Takte.",
+                  "starts":int(time())+120,"duration":30,"seats":1,"cents":2500,"join_url":url}
+        self.assertEqual(len(self.data(fan)["live_classes"]),2)
+        self.request("ec/admin-live-class",values,fan,403)
+        self.request("ec/admin-live-class",{**values,"join_url":"https://meet.google.com.evil.example/abc-defg-hij"},admin,400)
+        self.request("ec/admin-live-class",{**values,"join_url":"https://zoom.us/s/1001"},admin,400)
+        cid = self.request("ec/admin-live-class",values,admin)[0]["id"]
+        room = "ec/classroom/"+str(cid)
+        self.request(room,expected=401)
+        self.request(room,cookie=fan,expected=403)
+        self.request(room,cookie=external,expected=404)
+        self.assertTrue(all("join_url" not in row for row in self.data(fan)["live_classes"]))
+        self.request("ec/admin-class/"+str(cid),cookie=fan,expected=403)
+        self.assertEqual(self.request("ec/admin-class/"+str(cid),cookie=admin)[0]["class"]["join_url"],url)
+        book = {"id":cid,"cents":2500,"accept":True}
+        self.request("ec/live-book",{**book,"cents":1},fan,409)
+        self.request("ec/live-book",book,fan)
+        self.request("ec/live-book",book,fan)
+        self.request("ec/live-book",book,creator,409)
+        payload,_,cache = self.request(room,cookie=fan)
+        self.assertEqual(payload["join_url"],url)
+        self.assertEqual(cache,"no-store")
+        self.request("ec/live-message",{"id":cid,"body":"Frage zum Reim im zweiten Takt."},fan)
+        chat,_,_ = self.request(room,cookie=admin)
+        self.assertEqual(chat["messages"][0]["body"],"Frage zum Reim im zweiten Takt.")
+        self.assertNotIn("owner",chat["messages"][0])
+        self.request("ec/admin-live-cancel",{"id":cid},admin)
+        self.request(room,cookie=fan,expected=409)
+        self.request("ec/live-message",{"id":cid,"body":"Kann ich noch teilnehmen?"},fan,409)
+        scheduled = self.request("ec/admin-live-class",{**values,"starts":int(time())+3600},admin)[0]["id"]
+        self.request("ec/live-book",{**book,"id":scheduled},fan)
+        self.request("ec/classroom/"+str(scheduled),cookie=fan,expected=409)

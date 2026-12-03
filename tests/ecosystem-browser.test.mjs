@@ -67,6 +67,16 @@ try {
     if(!live) await register(page,width);
 
     await chooseDemo(page,"fan");
+    await open(page,"academy");
+    const workshop=page.locator(".ec-live-class").filter({hasText:"Live-Workshop: Flow im Takt"});
+    await workshop.locator('[data-ec="live-checkout"]').click();
+    await page.locator('#ec-dialog [name="accept"]').check();
+    await submit(page,"live-book").click();
+    await workshop.locator('[data-ec="live-room"]').click();
+    await set(page,"live-message","body","Wie setze ich die Pause vor dem Reim?");
+    await submit(page,"live-message").click();
+    await page.locator(".ec-room-history").getByText("Wie setze ich die Pause vor dem Reim?").waitFor();
+    await action(page,"close").click();
     for (const theme of ["studio","pro","original"]) {
       await open(page,"settings");
       const tile=page.locator('[data-theme-option="'+theme+'"]');
@@ -79,6 +89,23 @@ try {
         if(["market","studio","academy","challenges","hub"].includes(route)) await page.locator("#ec-"+route+" h1").waitFor();
         const size=await page.evaluate(()=>({page:document.documentElement.scrollWidth,view:innerWidth}));
         assert.ok(size.page<=size.view+1,theme+" "+route+" overflow "+JSON.stringify(size));
+        if (width<500 && route==="flow") {
+          await page.waitForFunction(()=>Math.abs(scrollY)<1);
+          const layout=await page.evaluate(()=>{
+            const title=document.querySelector(".flow-page-title h1").getBoundingClientRect();
+            const header=document.querySelector(".topbar").getBoundingClientRect();
+            return {title:title.top,header:header.bottom,
+              label:getComputedStyle(document.querySelector(".flow-shell"),"::before").content,
+              account:getComputedStyle(document.querySelector("#accountStatus")).fontSize};
+          });
+          assert.equal(layout.label,"none");
+          assert.ok(layout.title>=layout.header && parseFloat(layout.account)>=11,JSON.stringify(layout));
+        }
+      }
+      if (width<500 && theme==="studio") {
+        await visible(page,'nav [data-go="home"]').first().click();
+        const art=await page.locator(".hero-copy").evaluate(node=>getComputedStyle(node,"::before").content);
+        assert.equal(art,"none");
       }
     }
     await open(page,"market");
@@ -173,6 +200,15 @@ try {
 
     await chooseDemo(page,"admin");
     await page.locator('#ec-hub [data-go="admin-ecosystem"]').click();
+    const workshopAdmin=page.locator("#ec-admin-ecosystem .ec-row").filter({hasText:"Live-Workshop: Flow im Takt"});
+    await workshopAdmin.locator('[data-ec="live-room"]').click();
+    await page.locator(".ec-room-history").getByText("Wie setze ich die Pause vor dem Reim?").waitFor();
+    await action(page,"close").click();
+    await action(page,"admin-live-edit").click();
+    await set(page,"admin-live-class","title","Live-Feedback: Punchlines");
+    await set(page,"admin-live-class","description","Ein gemeinsamer Workshop für starke letzte Zeilen.");
+    await submit(page,"admin-live-class").click();
+    await page.locator("#ec-admin-ecosystem").getByText("Live-Feedback: Punchlines",{exact:true}).waitFor();
     const pending=page.locator("#ec-admin-ecosystem .ec-row").filter({hasText:"Neuer Originalbeat v2"});
     await pending.locator('[data-ec="admin-beat-publish"]').click();
     await pending.getByText("Veröffentlicht",{exact:true}).waitFor();
@@ -183,7 +219,7 @@ try {
     await submit(page,"admin-work").click();
     await entry.getByText("Featured",{exact:true}).waitFor();
     await context.close();
-    console.log(width+"px: theme coverage, sandbox checkout, gated download, project, microphone, challenge, producer and moderation passed");
+    console.log(width+"px: mobile layout, live-class booking and chat, sandbox checkout, gated download, project, microphone, challenge, producer and moderation passed");
   }
   assert.deepEqual(errors,[]);
 } finally {
