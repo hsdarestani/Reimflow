@@ -351,6 +351,39 @@ def expand(db_path, *, rights_ref, review_due,
             "rights_note":"Operator attested artist consent; collaborator/co-writer/provider permissions require separate review."}
 
 
+def reprocess_existing(db_path, *, rights_ref, review_due, time_budget_seconds=1200,
+                       fetch=json_get, sleeper=time.sleep, clock=time.monotonic, dry_run=False):
+    """Resumable, rights-gated rebuild from stored LRCLIB IDs; never expand rights."""
+    import rhyme_lexicon as lex
+    if not rights_ref or datetime.date.fromisoformat(review_due)<datetime.date.today():
+        raise ValueError("Current authorization review required")
+    if not lex.available():raise ValueError("Phonetic lexicon unavailable")
+    with si.connect(db_path) as c:
+        rows=c.execute("""SELECT s.source_id,s.artist,s.title,s.source_url FROM rf_lyric_sources s
+            LEFT JOIN rf_phonetic_processed p ON p.source_id=s.source_id AND p.digest=s.digest
+            WHERE s.rights_ref=? AND s.valid_until>=date('now') AND p.source_id IS NULL ORDER BY s.source_id""",(rights_ref,)).fetchall()
+    result={"eligible":len(rows),"processed":0,"errors":0,"skipped":0,"feature_rows":0,"dry_run":dry_run}
+    if dry_run:return result
+    started=clock()
+    for source_id,artist,title,url in rows:
+        if clock()-started>=time_budget_seconds:break
+        match=re.fullmatch(r"https://lrclib\.net/api/get/([1-9][0-9]*)",url)
+        if not match:
+            result["skipped"]+=1;continue
+        try:
+            row=fetch(url)
+            if not isinstance(row,dict) or row.get("id")!=int(match[1]) or not baseline.belongs_to_artist(row.get("artistName"),artist) or baseline.normalize(row.get("trackName"))!=baseline.normalize(title):
+                raise ValueError("Source identity mismatch")
+            text=baseline.lyrics_from_result(row)
+            if text is None:raise ValueError("No matching text")
+            count=si.reprocess_phonetic_bytes(db_path,source_id,text.encode("utf8"),rights_ref)
+            result["processed"]+=1;result["feature_rows"]+=count
+        except (SourceUnavailable,ValueError,UnicodeError,sqlite3.Error):
+            result["errors"]+=1
+        sleeper(.65)
+    return result
+
+
 def main():
     p=argparse.ArgumentParser(description="Expand authorized Reimflow rhyme corpus using track-level searches")
     p.add_argument("--db",default="/var/lib/reimflow/reimflow.sqlite3")
@@ -362,9 +395,14 @@ def main():
     p.add_argument("--target-total",type=int,default=330)
     p.add_argument("--time-budget-seconds",type=int,default=1200)
     p.add_argument("--dry-run",action="store_true")
+    p.add_argument("--reprocess-existing",action="store_true",help="Rebuild only phonetic features for existing authorized exact sources")
     args=p.parse_args()
     if not (args.rights_confirmed and args.source_terms_confirmed):
         p.error("Explicit review of rights and source terms is required")
+    if args.reprocess_existing:
+        out=reprocess_existing(args.db,rights_ref=args.rights_ref,review_due=args.review_due,time_budget_seconds=args.time_budget_seconds,dry_run=args.dry_run)
+        print("PHONETIC_REPROCESS_RESULT "+json.dumps(out,ensure_ascii=False),flush=True)
+        return
     out=expand(args.db,rights_ref=args.rights_ref,review_due=args.review_due,
                max_candidates_per_artist=args.max_candidates_per_artist,
                target_total=args.target_total,time_budget_seconds=args.time_budget_seconds,

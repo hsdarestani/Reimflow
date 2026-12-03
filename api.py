@@ -601,6 +601,41 @@ class Handler(BaseHTTPRequestHandler):
                                 if r.get("kind")!="Phrase":r["kind"]="Slant Rhyme"
                         if known_ipa and (targeted or pron_source not in ("inferred","unsupported")): data["analysis"]=rhyme_lexicon.analysis(query,known_ipa)
                         else: data["analysis"]["note"]="KI-geschätzte Aussprache; bei unbekannten Namen sind Varianten möglich."
+                    if hybrid and not data["rhymes"]:
+                        # One bounded, distinct recovery pass ONLY for empty searches.
+                        # The same lexical and independent review gates still apply.
+                        try:
+                            _rhyme_jobs.stage(job_id,"generation")
+                            recovery_input=json.dumps({"query":query,"known_ipa":known_ipa,
+                                "pronunciation_hypotheses":list(dict.fromkeys((*variants,*recovery_ipas)))[:3],
+                                "rejected":[r["word"] for r in raw["rhymes"]],
+                                "phonetic_patterns":phonetic_patterns,"rap_techniques":techniques},ensure_ascii=False)
+                            retry,model=call_openai(recovery_input,HYBRID_SCHEMA,"reimflow_hybrid_candidates",
+                                HYBRID_PROMPT+" Zweiter Versuch: andere natürliche Kandidaten, insbesondere hörbare mehrsilbige Slant-Reime über Wortgrenzen; keine abgelehnten Kandidaten wiederholen. Keine bloßen Endbuchstaben, keine Kunstwörter. Lieber null als falsch.",
+                                models=[PRIMARY_MODEL],effort="low",timeout=12,max_output_tokens=900,service_tier="default")
+                            retry_ipa=known_ipa or str(retry.get("ipa",""))[:120]
+                            rejected={r["word"].casefold() for r in raw["rhymes"]}
+                            retry_raw=sanitize({"analysis":rhyme_lexicon.analysis(query,retry_ipa),
+                                "rhymes":[{"word":w} for w in retry.get("words",[]) if isinstance(w,str) and w.casefold() not in rejected]},query)
+                            retry_direct,retry_uncertain=hybrid_candidates(query,retry_raw,known_ipa if pron_source not in ("inferred","unsupported") else "")
+                            retry_accepted=[]
+                            if retry_uncertain:
+                                _rhyme_jobs.stage(job_id,"review")
+                                reviewed,review_model=call_openai(rhyme_quality.review_input(query,{**retry_raw,"rhymes":retry_uncertain}),
+                                    rhyme_quality.QUALITY_SCHEMA,"reimflow_independent_review",rhyme_quality.QUALITY_PROMPT,
+                                    models=[QUALITY_MODEL],effort=RHYME_REASONING_EFFORT,timeout=20,max_output_tokens=1200,service_tier="default")
+                                retry_accepted=rhyme_quality.review_and_filter(query,{**retry_raw,"rhymes":retry_uncertain},reviewed)["rhymes"]
+                            for row in retry_accepted:
+                                row["scope"]="phrase_variation" if row.get("kind")=="Phrase" else "end_word"
+                            recovery=merge_candidates(retry_direct,retry_accepted)
+                            for row in recovery:
+                                row["strength"]="brauchbar"
+                                if row.get("kind")!="Phrase":row["kind"]="Slant Rhyme"
+                            data["rhymes"]=recovery
+                            if recovery:data["analysis"]["note"]+=" Erweiterte Klangsuche; Treffer sind Annäherungen."
+                        except Exception as exc:
+                            print("rhyme recovery unavailable:",type(exc).__name__,flush=True)
+                            data["analysis"]["note"]+=" Erweiterte Suche konnte nicht abgeschlossen werden."
                     review_ms=round((time.monotonic()-started)*1000)-generation_ms
                     # Never cache suggestions without independent phonetic review.
                     result={"ok":True,"engine":"ai_phonetic","model":model,
@@ -611,7 +646,8 @@ class Handler(BaseHTTPRequestHandler):
                            "feedback_count":corpus_status["feedback_count"],
                            "public_research_profiles":corpus_status["public_research_profiles"],
                            "research_kind":"public_editorial_summaries_not_lyrics",
-                           "context_applied":bool(lyric_context.get("patterns") or lyric_context.get("feedback"))},
+                           "context_applied":bool(lyric_context.get("patterns") or lyric_context.get("feedback") or phonetic_patterns),
+                           "phonetic_patterns_applied":bool(phonetic_patterns)},
                         "timing_ms":{"generation":generation_ms,"review":review_ms},**data}
                     print("rhyme quality gate:",len(raw["rhymes"]),
                           "candidates,",len(data["rhymes"]),"accepted",

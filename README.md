@@ -112,3 +112,9 @@ learning from feedback, NOT continuous retraining of model weights.
 Set the **Publisher** production GitHub Actions secret `OPENAI_API_KEY` (do not put the key in code, logs or chat), then rerun the Publisher **Deploy Reimflow on STRATO (isolated)** workflow.
 
 Check `https://reimflow.smarbiz.sbs/api/health`. The JSON field `ai` must be `true` before live AI endpoints `/api/rhymes` and `/api/validate` can function. If the field is `false`, the browser still shows an offline demo/fallback but genuine AI search is unavailable.
+
+## Phonetic corpus reprocessing and rare-query recovery
+
+Empty searches are not persisted or deduplicated after completion. Rare foreign names may use explicitly labeled local pronunciation hypotheses; when all verified candidates are absent, one bounded alternative AI generation attempt passes through the same quality gates. Normal local searches do not call AI. A genuine lack of defensible rhymes remains possible and must never be disguised by invented words.
+
+New rights-cleared imports derive nearby dictionary-attested end-rhyme relation counts. Retrieval is bounded to six relevant patterns supported by at least two active tracks. Neither raw lyrics nor word pairs are persisted. Previously imported tracks do not automatically contain these features. An operator may run the existing `lyrics_import_expanded.py` CLI with `--reprocess-existing --rights-ref <existing verified rights record> --review-due <YYYY-MM-DD> --rights-confirmed --source-terms-confirmed --dry-run` first, then omit `--dry-run` only with confirmed permission. The operation matches source IDs, title, artist and the exact original digest; changed or unavailable sources are skipped. It does not expand rights or modify existing song counts. The phonetic lexicon must be available. Verify rare-query quality and latency on an isolated environment before publication.
