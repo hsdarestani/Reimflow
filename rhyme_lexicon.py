@@ -434,7 +434,9 @@ def fallback_rhymes(query, variants, limit=12):
         return []
     anchor_word=query.split()[-1].casefold()
     anchors=[]
-    for ipa in variants[:2]:
+    german=g2p.phonemize(query.split()[-1],"de")
+    for ipa in tuple(dict.fromkeys((*variants[:2],german))):
+        if not ipa:continue
         end=ipa.split()[-1]
         p=[x for x in phones(end) if x not in ("ˈ","ˌ")]
         nuclei=[i for i,x in enumerate(p) if vowel(x)]
