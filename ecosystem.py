@@ -23,9 +23,9 @@ DEMO = {
     "admin": (-4, "Reimflow Redaktion", "Moderiert diesen Präsentationsbereich."),
 }
 LICENSES = {
-    "free": ("Kostenlos", "Nur zur privaten Übung. Urheberangabe erforderlich."),
-    "basic": ("Basic Lease", "Nicht exklusiv. Demo-Lizenz für einen veröffentlichten Track."),
-    "premium": ("Premium Lease", "Nicht exklusiv. Demo-Lizenz für einen Track und dessen Videofassung."),
+    "free": ("Kostenlos", "Demo-Kondition: private Übung mit Urheberangabe."),
+    "basic": ("Basic Lease", "Demo-Kondition: nicht exklusiv für einen Track."),
+    "premium": ("Premium Lease", "Demo-Kondition: nicht exklusiv für einen Track und dessen Videofassung."),
     "exclusive": ("Exklusiv", "Beendet weitere Demo-Verkäufe. Bestehende Demo-Lizenzen bleiben bestehen."),
 }
 COURSES = [
@@ -74,7 +74,7 @@ def initialize(c):
     CREATE TABLE IF NOT EXISTS rf_ec_orders (
         id INTEGER PRIMARY KEY, scope INTEGER NOT NULL, buyer INTEGER NOT NULL, beat_id INTEGER NOT NULL REFERENCES rf_ec_beats(id),
         tier TEXT NOT NULL, cents INTEGER NOT NULL, commission INTEGER NOT NULL, terms TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'active', created INTEGER NOT NULL);
+        status TEXT NOT NULL DEFAULT 'active', created INTEGER NOT NULL, dispute TEXT NOT NULL DEFAULT '');
     CREATE UNIQUE INDEX IF NOT EXISTS rf_ec_active_order ON rf_ec_orders(scope,buyer,beat_id,tier) WHERE status!='refunded';
     CREATE TABLE IF NOT EXISTS rf_ec_bookmarks (
         scope INTEGER NOT NULL, owner INTEGER NOT NULL, beat_id INTEGER NOT NULL REFERENCES rf_ec_beats(id) ON DELETE CASCADE,
@@ -87,7 +87,8 @@ def initialize(c):
     CREATE TABLE IF NOT EXISTS rf_ec_notes (
         scope INTEGER NOT NULL, owner INTEGER NOT NULL, word TEXT NOT NULL, note TEXT NOT NULL, PRIMARY KEY(scope,owner,word));
     CREATE TABLE IF NOT EXISTS rf_ec_challenges (
-        id INTEGER PRIMARY KEY, scope INTEGER NOT NULL, title TEXT NOT NULL, brief TEXT NOT NULL, week INTEGER NOT NULL);
+        id INTEGER PRIMARY KEY, scope INTEGER NOT NULL, title TEXT NOT NULL, brief TEXT NOT NULL, week INTEGER NOT NULL,
+        event_type TEXT NOT NULL DEFAULT 'weekly');
     CREATE TABLE IF NOT EXISTS rf_ec_work (
         id INTEGER PRIMARY KEY, scope INTEGER NOT NULL, owner INTEGER NOT NULL,
         challenge_id INTEGER REFERENCES rf_ec_challenges(id) ON DELETE CASCADE,
@@ -103,6 +104,11 @@ def initialize(c):
         scope INTEGER PRIMARY KEY, commission INTEGER NOT NULL, benefit TEXT NOT NULL, mentorship INTEGER NOT NULL);
     """)
     c.execute("BEGIN IMMEDIATE")
+    for table, field, definition in (
+        ("orders","dispute","TEXT NOT NULL DEFAULT ''"),("challenges","event_type","TEXT NOT NULL DEFAULT 'weekly'"),
+    ):
+        if field not in {row["name"] for row in c.execute(f"PRAGMA table_info(rf_ec_{table})")}:
+            c.execute(f"ALTER TABLE rf_ec_{table} ADD COLUMN {field} {definition}")
     seed_curriculum(c, 0)
     seed_challenge(c, 0)
 
@@ -140,6 +146,8 @@ def seed_challenge(c, scope):
 def seed_demo(c, scope):
     seed_curriculum(c, scope)
     seed_challenge(c, scope)
+    c.execute("""INSERT INTO rf_ec_challenges(scope,title,brief,week,event_type) VALUES(?,?,?,?, 'competition')""",
+              (scope,"Open Mic: Nachtlinien","Bring eine Nachtszene in vier Takten auf den Punkt. Die Redaktion hebt ausgewählte Beiträge im Creator Hub hervor.",week_start()))
     c.execute("INSERT INTO rf_ec_memberships VALUES(?, -2, 'exclusive', 0), (?, -3, 'premium', 1)", (scope, scope))
     for title,bpm,key,genre,mood,kind,access in (
         ("Kopfsteinpflaster", 88, "D-Moll", "Boom Bap", "Warm", "dust", "free"),
@@ -262,10 +270,11 @@ def snapshot(c, scope, user):
         item["author"] = author(c,scope,item["owner"])
     project_data = rows(c, """SELECT id,title,verse,hook,bpm,beat_id,recording IS NOT NULL AS has_recording,updated
                              FROM rf_ec_projects WHERE scope=? AND owner=? ORDER BY updated DESC,id DESC""", (scope,uid))
-    orders = rows(c, """SELECT o.id,o.buyer,o.tier,o.cents,o.commission,o.status,o.terms,b.title,b.owner,o.created
+    orders = rows(c, """SELECT o.id,o.buyer,o.tier,o.cents,o.commission,o.status,o.terms,b.title,b.owner,o.created,
+                              CASE WHEN o.buyer=? OR ? THEN o.dispute ELSE '' END AS dispute
                          FROM rf_ec_orders o JOIN rf_ec_beats b ON b.id=o.beat_id
                          WHERE o.scope=? AND (o.buyer=? OR b.owner=? OR ?) ORDER BY o.id DESC LIMIT 200""",
-                  (scope,uid,uid,is_admin))
+                  (uid,is_admin,scope,uid,uid,is_admin))
     moderation = {}
     if is_admin:
         moderation = {
@@ -281,7 +290,7 @@ def snapshot(c, scope, user):
             "membership":own,"settings":settings(c,scope),"courses":courses(c,scope,uid,own["access"],is_admin),
             "beats":catalog(c,scope,uid,own["access"]),"projects":project_data,
             "notes":rows(c,"SELECT word,note FROM rf_ec_notes WHERE scope=? AND owner=? ORDER BY word",(scope,uid)),
-            "challenges":rows(c,"SELECT id,title,brief,week FROM rf_ec_challenges WHERE scope=? ORDER BY week DESC,id DESC LIMIT 12",(scope,)),
+            "challenges":rows(c,"SELECT id,title,brief,week,event_type FROM rf_ec_challenges WHERE scope=? ORDER BY week DESC,id DESC LIMIT 12",(scope,)),
             "work":work,"orders":orders,"leaders":leaders,"moderation":moderation,"completed":completed,
             "xp":completed*25,"level":1+completed//4,
             "licenses":{key:{"title":value[0],"terms":value[1]} for key,value in LICENSES.items()}}
@@ -622,7 +631,10 @@ def update(c, p, written, discard, scope, user, route, d, uploads):
     elif route == "dispute":
         receipt = entity(c,"orders",scope,d.get("id"))
         allowed(receipt["buyer"]==uid)
-        c.execute("UPDATE rf_ec_orders SET status='disputed' WHERE id=? AND status='active'",(receipt["id"],))
+        changed = c.execute("UPDATE rf_ec_orders SET status='disputed',dispute=? WHERE id=? AND status='active'",
+                            (content(d,"reason",500),receipt["id"])).rowcount
+        if not changed:
+            raise Problem(409,"Für diese Bestellung läuft bereits eine Klärung oder Erstattung.")
     elif route == "submit-work":
         challenge_id = int(d.get("challenge_id") or 0) or None
         if challenge_id and entity(c,"challenges",scope,challenge_id)["week"]!=week_start():
@@ -677,8 +689,9 @@ def admin(c, scope, uid, route, d):
         else:
             c.execute("INSERT INTO rf_ec_lessons(course_id,title,content,exercise) VALUES(?,?,?,?)",(course["id"],*values))
     elif route == "admin-challenge":
-        c.execute("INSERT INTO rf_ec_challenges(scope,title,brief,week) VALUES(?,?,?,?)",
-                  (scope,content(d,"title",100),content(d,"brief",1300),week_start()))
+        c.execute("INSERT INTO rf_ec_challenges(scope,title,brief,week,event_type) VALUES(?,?,?,?,?)",
+                  (scope,content(d,"title",100),content(d,"brief",1300),week_start(),
+                   choice(d.get("event_type","weekly"),("weekly","competition"))))
     elif route == "admin-beat":
         beat = entity(c,"beats",scope,d.get("id"))
         status = choice(d.get("status"),("published","rejected","withdrawn"))

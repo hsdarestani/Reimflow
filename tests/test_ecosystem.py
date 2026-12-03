@@ -124,7 +124,7 @@ class EcosystemTests(unittest.TestCase):
         self.request(f"ec/download/{receipt}",expected=404)
         master,_,_ = self.request(f"ec/download/{receipt}",cookie=fan)
         self.assertEqual(master,ecosystem.demo_audio("dust",True))
-        self.request("ec/dispute",{"id":receipt},fan)
+        self.request("ec/dispute",{"id":receipt,"reason":"Die Demo-Lizenz muss geprüft werden."},fan)
         self.request("ec/admin-order",{"id":receipt,"status":"refunded"},admin)
         self.request(f"ec/download/{receipt}",cookie=fan,expected=404)
 

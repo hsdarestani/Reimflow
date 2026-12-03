@@ -59,6 +59,7 @@ try {
   for (const width of [1366,390]) {
     const context=await browser.newContext({viewport:{width,height:900},isMobile:width<500,acceptDownloads:true});
     await context.grantPermissions(["microphone"]);
+    if (!live) await context.route("https://fonts.googleapis.com/**", route=>route.abort());
     const page=await context.newPage();
     page.on("pageerror",error=>errors.push(error.message));
     page.on("dialog",dialog=>dialog.accept());
@@ -113,6 +114,13 @@ try {
     await page.waitForFunction(()=>document.querySelector("#ec-recording").src.startsWith("blob:"));
     await action(page,"record-save").click();
     await page.getByText("Private Aufnahme gespeichert.").waitFor();
+    if (!live) {
+      await page.route("**/api/flow/analyze",route=>route.fulfill({json:{ok:true,
+        metrics:{word_onset_grid_percent:75,syllables_est:11,bpm:92},
+        transcript:"Im Schatten glitzert Licht."}}));
+      await action(page,"record-analyze").click();
+      await page.getByText("75 % Einsätze am Raster").waitFor();
+    }
     if(live) {
       await set(page,"rhymes","query","Konkurrenz");
       await submit(page,"rhymes").click();

@@ -65,6 +65,7 @@
           draft = emptyProject();
           forgetRecording();
           selectedCourse = selectedLesson = beatFocus = 0;
+          marketKey = marketGenre = marketMood = marketBpm = "";
           marketFavorites = false;
         }
         data = snapshot;
@@ -173,7 +174,7 @@
       '<section class="ec-panel"><h2>Deine Bibliothek</h2>'+purchases()+'</section>';
   }
   function purchases() {
-    return list(data.orders.filter(o=>o.buyer===data.user?.id),o=>'<div class="ec-row"><div><strong>'+esc(o.title)+'</strong><br>'+esc(data.licenses[o.tier].title)+' · Demo '+money(o.cents)+' · '+esc(statusLabel[o.status])+'<br><small>'+esc(o.terms)+'</small></div>'+
+    return list(data.orders.filter(o=>o.buyer===data.user?.id),o=>'<div class="ec-row"><div><strong>'+esc(o.title)+'</strong><br>'+esc(data.licenses[o.tier].title)+' · Demo '+money(o.cents)+' · '+esc(statusLabel[o.status])+'<br><small>'+esc(o.terms)+'</small>'+(o.dispute?'<p>'+text(o.dispute)+'</p>':'')+'</div>'+
       (o.status==="refunded"?"":'<div class="ec-actions"><a class="ec-btn" href="'+file("download",o.id)+'">Download</a>'+(o.status==="active"?btn("Problem melden","dispute",o.id):"")+'</div>')+
       '</div>',"Deine Demo-Lizenzen erscheinen hier.");
   }
@@ -226,7 +227,7 @@
     const currentWeek = data.challenges[0]?.week;
     const entries = data.work.filter(w=>w.challenge_id);
     return heading("Challenges","Schreib, nimm auf und reiche einen eigenen Part ein.",nav("Zum Flow-Spiel","flow"))+
-      '<div class="ec-course-list">'+list(data.challenges,c=>'<article class="ec-course"><small>Woche ab '+
+      '<div class="ec-course-list">'+list(data.challenges,c=>'<article class="ec-course"><small>'+(c.event_type==="competition"?"Community-Wettbewerb · Woche ab ":"Wochen-Challenge · Woche ab ")+
         new Date(c.week*86400000).toLocaleDateString("de-DE",{timeZone:"UTC"})+'</small><h2>'+esc(c.title)+'</h2><p>'+text(c.brief)+'</p>'+
         (c.week===currentWeek?btn("Eigenen Part einreichen","challenge",c.id,true):"")+'</article>',"Aktuell keine Challenges.")+'</div>'+
       '<section class="ec-panel"><h2>Challenge-Performances</h2>'+list(entries,performance,"Hier erscheinen freigegebene Beiträge und deine eigenen Einreichungen.")+'</section>';
@@ -280,13 +281,13 @@
         btn("Bearbeiten","admin-course",c.id)+btn("Lektion hinzufügen","admin-lesson",c.id)+'</div></div>'+
         (c.lessons.length?'<div class="ec-list">'+c.lessons.map(l=>btn(l.title,"admin-edit-lesson",l.id)).join("")+'</div>':""),"Keine Kurse."))+
       adminBlock("Wochen-Challenge",form("admin-challenge",field("Titel","title","","required maxlength=100")+
-        area("Aufgabe","brief","","required maxlength=1300")+submit("Challenge veröffentlichen")))+
+        area("Aufgabe","brief","","required maxlength=1300")+select("Format","event_type",{weekly:"Wochen-Challenge",competition:"Community-Wettbewerb"},"weekly")+submit("Veröffentlichen")))+
       adminBlock("Beat-Moderation",list(mod.beats,b=>'<div class="ec-row"><div><strong>'+esc(b.title)+'</strong><br>'+stateTag(b.status)+'</div>'+
         '<div class="ec-actions">'+btn("Hörprobe","admin-preview",b.id)+btn("Freigeben","admin-beat-publish",b.id)+btn("Ausblenden","admin-beat-hide",b.id)+'</div></div>',"Keine Angebote."))+
       adminBlock("Performances",list(mod.work,w=>'<div class="ec-row"><div>'+esc(w.title)+'<br>'+stateTag(w.status)+'</div>'+btn("Prüfen","admin-work",w.id)+'</div>',"Keine Einreichungen."))+
       adminBlock("Urheberrechtsmeldungen",list(mod.reports,r=>'<div class="ec-row"><div>'+text(r.reason)+'<br><small>Beat '+r.beat_id+' · '+esc(statusLabel[r.status])+'</small></div>'+
         (r.status==="open"?btn("Abschließen","admin-report",r.id):"")+'</div>',"Keine Meldungen."))+
-      adminBlock("Demo-Transaktionen",list(data.orders,o=>'<div class="ec-row"><div>'+esc(o.title)+'<br>Demo '+money(o.cents)+' · '+esc(statusLabel[o.status])+'</div>'+
+      adminBlock("Demo-Transaktionen",list(data.orders,o=>'<div class="ec-row"><div>'+esc(o.title)+'<br>Demo '+money(o.cents)+' · '+esc(statusLabel[o.status])+(o.dispute?'<p>'+text(o.dispute)+'</p>':'')+'</div>'+
         (o.status==="refunded"?"":'<div class="ec-actions">'+btn("Demo erstatten","admin-refund",o.id)+(o.status==="disputed"?btn("Klärung abschließen","admin-resolution",o.id):"")+'</div>')+'</div>',"Keine Transaktionen."))+
       adminBlock("Zugang und Producer-Verifizierung",form("admin-member",select("Profil","id",Object.fromEntries(mod.members.map(m=>[m.id,m.display_name])))+
         select("Zugang","access",access,"free")+check("Producer verifiziert","verified")+submit("Zugang speichern")))+
@@ -403,15 +404,18 @@
     const output = $("#ec-flow-feedback");
     const bpm = captureProject().bpm;
     if (!Number.isInteger(bpm)||bpm<40||bpm>240) throw Error("Wähle ein Tempo zwischen 40 und 240 BPM.");
-    if (!confirm("Darf Reimflow diese Aufnahme und den Text zur Transkription und Analyse verarbeiten?")) return;
+    if (!confirm("Darf Reimflow diese Aufnahme zur Transkription und Analyse verarbeiten?")) return;
     output.textContent = "Aufnahme wird analysiert …";
     try {
       const wav = await getRecording();
       const f = new FormData();
       f.set("audio",wav,"reimflow-take.wav"); f.set("bpm",bpm); f.set("bars","4"); f.set("beat_offset","0");
-      if (draft.verse) f.set("lyrics",draft.verse.slice(0,2000));
       const response = await fetch("/api/flow/analyze",{method:"POST",body:f,signal:AbortSignal.timeout(90000)});
       const value = await response.json();
+      if (response.ok && value.status==="no_speech") {
+        output.textContent="Keine Sprache erkannt. Nimm einen Part mit gut hörbarer Stimme auf.";
+        return;
+      }
       if(!response.ok||!value.metrics) throw Error(value.message||"Analyse vorübergehend nicht verfügbar.");
       const m = value.metrics;
       output.innerHTML = '<strong>'+esc(m.word_onset_grid_percent)+' % Einsätze am Raster</strong><p>'+esc(m.syllables_est)+' geschätzte Silben · '+esc(m.bpm)+' BPM</p>'+(value.transcript?'<p>'+text(value.transcript)+'</p>':"");
@@ -456,7 +460,6 @@
     enroll:["enroll","course_id"],"note-remove":["note","word",{remove:true}],
     "work-withdraw":["work-withdraw","id",{},"Einreichung zurückziehen?"],
     "listing-withdraw":["listing-withdraw","id",{},"Dieses Angebot zurückziehen?"],
-    dispute:["dispute","id",{},"Diese Demo-Lizenz zur Prüfung markieren?"],
     "admin-beat-publish":["admin-beat","id",{status:"published"}],"admin-beat-hide":["admin-beat","id",{status:"withdrawn"}],
     "admin-report":["admin-report","id",{status:"resolved"}],
     "admin-refund":["admin-order","id",{status:"refunded"},"Demo-Transaktion erstatten?"],
@@ -519,9 +522,13 @@
       const beat=data.beats.find(b=>b.id===beatFocus);
       const tier=beat.licenses.find(t=>t.tier===id);
       viewDialog("Sandbox-Checkout",'<p><strong>'+esc(beat.title)+'</strong> · '+esc(data.licenses[id].title)+' · Demo '+money(tier.cents)+'</p>'+
-        '<p>'+esc(data.licenses[id].terms)+' Es wird kein Geld eingezogen.</p>'+
+        '<p>'+esc(data.licenses[id].terms)+' Der Vorgang simuliert einen Kauf und räumt keine realen Veröffentlichungsrechte ein. Es wird kein Geld eingezogen.</p>'+
         form("purchase",'<input type="hidden" name="id" value="'+beat.id+'"><input type="hidden" name="tier" value="'+esc(tier.tier)+'">'+
           '<input type="hidden" name="cents" value="'+tier.cents+'">'+check("Ich akzeptiere die Demo-Lizenz.","accept")+submit("Demo-Kauf bestätigen")));
+    },
+    dispute:id=>{
+      if(auth()) viewDialog("Demo-Lizenz klären",form("dispute",'<input type="hidden" name="id" value="'+Number(id)+'">'+
+        area("Was ist passiert?","reason","","required maxlength=500")+submit("Zur Prüfung senden")));
     },
     copyright:id=>{
       if(auth()) viewDialog("Urheberrecht melden",form("copyright",'<input type="hidden" name="id" value="'+Number(id)+'">'+

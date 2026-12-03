@@ -31,7 +31,6 @@
     document.querySelectorAll("[data-theme-option]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.themeOption === name));
     });
-    try { localStorage.setItem(key, name); } catch {}
   }
 
   document.querySelectorAll("[data-theme-option]").forEach(button => {
@@ -42,6 +41,9 @@
     button.addEventListener("blur", () => select(committed, false));
     button.addEventListener("click", () => {
       select(name, true);
+      if (!liveAccount) {
+        try { localStorage.setItem(key, name); } catch {}
+      }
       if (liveAccount) {
         const owner = liveAccount;
         saveQueue = saveQueue.catch(() => {}).then(async () => {
