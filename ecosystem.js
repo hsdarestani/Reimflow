@@ -322,11 +322,6 @@
       area("Inhalt","content",l?.content,"required maxlength=8000")+area("Übung","exercise",l?.exercise,"required maxlength=2000")+
       submit("Lektion speichern")));
   }
-  async function mutation(route, values, success) {
-    const result = await request(route,values);
-    if (success) message(success);
-    return result;
-  }
   function auth() {
     if (data.user) return true;
     if (dialog.open) dialog.close();
@@ -491,8 +486,9 @@
     "project-export":exportProject,
     "project-delete":async id=>{
       if(!confirm("Projekt und private Aufnahme löschen?")) return;
-      await mutation("project-delete",{id},"Projekt gelöscht.");
+      await request("project-delete",{id});
       newProject(); await load();
+      message("Projekt gelöscht.");
     },
     "project-share":()=>{if(auth()) submitWork(0,captureProject());},
     "record-start":startRecording,
@@ -504,8 +500,12 @@
       if(!p.id) throw Error("Speichere zuerst dein Projekt.");
       const f=new FormData();
       f.set("id",p.id); f.set("recording",recording,"take.wav");
-      await mutation("recording",f,"Private Aufnahme gespeichert.");
-      draft.has_recording=true; await load();
+      const id = draft.id;
+      await request("recording",f);
+      const project = data.projects.find(item=>item.id===id);
+      if (project) project.has_recording=true;
+      if (draft.id===id) draft.has_recording=true;
+      message("Private Aufnahme gespeichert.");
     },
     "record-analyze":analyzeRecording,
     "note-seed":id=>{
@@ -575,9 +575,10 @@
       else if(quickChanges[action]) {
         const [route,key,values,question]=quickChanges[action];
         if(!auth() || (question&&!confirm(question))) return;
-        await mutation(route,{...values,[key]:id},"Gespeichert.");
+        await request(route,{...values,[key]:id});
         if(dialog.open) dialog.close();
         await load();
+        message("Gespeichert.");
       }
     } catch (error) { failure(error); }
     finally {button.disabled=false;}
@@ -600,10 +601,11 @@
         payload=new FormData(f);payload.set("rights",values.rights?"yes":"no");
       }
       if(action==="project") payload=draft;
-      const result=await mutation(action,payload,action==="purchase"?"Demo-Lizenz in deiner Bibliothek gespeichert.":"Gespeichert.");
+      const result=await request(action,payload);
       if(action==="project") draft.id=result.id;
       if(dialog.open) dialog.close();
       await load();
+      message(action==="purchase"?"Demo-Lizenz in deiner Bibliothek gespeichert.":"Gespeichert.");
     } catch(error) { failure(error,$(".ec-form-message",f)); }
     finally {button.disabled=false;}
   });
