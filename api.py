@@ -18,7 +18,7 @@ QUALITY_MODEL=os.getenv("RHYME_REVIEW_MODEL","gpt-5.6-terra").strip()
 RHYME_REASONING_EFFORT=os.getenv("REIMFLOW_RHYME_EFFORT","low").strip()
 RHYME_SERVICE_TIER=os.getenv("REIMFLOW_RHYME_SERVICE_TIER","default").strip().lower()
 if RHYME_SERVICE_TIER not in ("default","fast"): RHYME_SERVICE_TIER="default"
-RHYME_PIPELINE_REVISION="2026-12-03-generalized-phonetics-v4.2-coverage-fallback"
+RHYME_PIPELINE_REVISION="2026-12-03-generalized-phonetics-v4.3-quality-first"
 if RHYME_REASONING_EFFORT not in {"low","medium","high"}: RHYME_REASONING_EFFORT="low"
 DB_PATH=os.getenv("REIMFLOW_DB","/var/lib/reimflow/reimflow.sqlite3")
 _rhyme_jobs=rhyme_jobs.Manager(max_jobs=12,max_workers=3,ttl=900)
@@ -499,11 +499,12 @@ class Handler(BaseHTTPRequestHandler):
             if hybrid and known_ipa and pron_source not in ("inferred","variant"):
                 local_phrases+=rhyme_lexicon.constructed_phrases(query,known_ipa,local_rows)
             if local_phrases:local_rows=merge_candidates(local_rows,local_phrases)
+            fallback=[]
             # Always try genuine dictionary-backed sound approximations before
             # spending multiple model calls on an otherwise empty search.
             if hybrid and not local_rows and variants:
                 fallback=rhyme_lexicon.fallback_rhymes(query,variants)
-                if fallback:
+                if fallback and not all(r.get('sound_idea') for r in fallback):
                     result=local_result(query,known_ipa,fallback,context_revision)
                     result["quality_method"]="dictionary_sound_approximation"
                     result["analysis"]["note"]+=" Keine strengen Reime gefunden; freie Assonanzen oder Reime mit verschobener Betonung. Nur als Rap-Klangideen verwenden."
@@ -526,6 +527,10 @@ class Handler(BaseHTTPRequestHandler):
                 cache_put(key,preview);self.send_json(200,preview);return
             if preview and (' ' not in query and (strong>=6 or len(local_rows)>=12) and (query.casefold() not in rhyme_lexicon.FOREIGN or query.casefold()=="pokerface")):
                 cache_put(key,preview); self.send_json(200,preview); return
+            if fallback and not preview and (_quota_unavailable() or not OPENAI_API_KEY):
+                result=local_result(query,known_ipa,fallback,context_revision)
+                result["analysis"]["note"]+=" Nur Klangideen; keine bestätigten Reime."
+                self.send_json(200,result);return
             if preview and (_quota_unavailable() or not OPENAI_API_KEY):
                 self.send_json(200,preview); return
             if _quota_unavailable():
@@ -646,6 +651,9 @@ class Handler(BaseHTTPRequestHandler):
                         except Exception as exc:
                             print("rhyme recovery unavailable:",type(exc).__name__,flush=True)
                             data["analysis"]["note"]+=" Erweiterte Suche konnte nicht abgeschlossen werden."
+                    if hybrid and not data["rhymes"] and fallback:
+                        data["rhymes"]=fallback
+                        data["analysis"]["note"]+=" Nur Klangideen; keine bestätigten Reime."
                     review_ms=round((time.monotonic()-started)*1000)-generation_ms
                     # Never cache suggestions without independent phonetic review.
                     result={"ok":True,"engine":"ai_phonetic","model":model,
@@ -669,6 +677,10 @@ class Handler(BaseHTTPRequestHandler):
                         # Return only verified lexical matches on an upstream error; don't
                         # permanently cache an incomplete creative search.
                         return preview
+                    if fallback:
+                        result=local_result(query,known_ipa,fallback,context_revision)
+                        result["analysis"]["note"]+=" Nur Klangideen; keine bestätigten Reime."
+                        return result
                     reason=str(exc)
                     code=("AI_TIMEOUT" if "TIMEOUT" in reason else
                           "AI_UNAVAILABLE" if "CREDIT_UNAVAILABLE" in reason else
