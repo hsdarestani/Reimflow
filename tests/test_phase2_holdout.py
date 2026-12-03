@@ -75,3 +75,14 @@ class Phase2Holdout(unittest.TestCase):
         print("FALLBACK ACCEPTANCE",json.dumps(report,ensure_ascii=False),flush=True)
         self.assertTrue(all(r["count"]>0 for r in report),report)
         self.assertEqual(lex.fallback_rhymes("!!!",()),[])
+
+    def test_quality_first_reported_names(self):
+        for query,wanted in (("Aventador",{"motor","tor","humor","labor","diktator","autor"}),("Al Pacino",{"kino","casino","kasino","cappuccino","latino"})):
+            variants,source=lex.pronunciation_info(query)
+            rows=lex.retrieve_variants(query,variants,source)
+            if not rows:rows=lex.fallback_rhymes(query,variants)
+            words={r["word"].casefold() for r in rows}
+            print("REPORTED QUALITY",query,sorted(words),flush=True)
+            self.assertTrue(words&wanted,(query,words))
+            self.assertFalse({"so","wo"}&words,(query,words))
+            self.assertTrue(all(not r.get("sound_idea") for r in rows),query)
