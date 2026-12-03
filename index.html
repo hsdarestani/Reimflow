@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="rap-flow.css?v=20261015-wav1" />
   <link rel="stylesheet" href="platform.css?v=20261015-real1" />
   <link rel="stylesheet" href="ux-simple.css?v=20261020-3" />
-  <link rel="stylesheet" href="ecosystem.css?v=1" />
+  <link rel="stylesheet" href="ecosystem.css?v=2" />
 </head>
 <body>
   <div class="theme-atmosphere" aria-hidden="true"><span class="ambient-one"></span><span class="ambient-two"></span><span class="ambient-three"></span></div>
@@ -100,17 +100,16 @@
     </section>
 
     <section class="page" data-page="flow">
-      <div class="container app-shell flow-shell" data-art-label="RHYTHMUSSPIEL / TAKTGEFÜHL">
+      <div class="container app-shell flow-shell">
         <div class="page-title flow-page-title">
-          <div><span class="kicker">Reimflow Spiel · Rhythmus im Test</span><h1>Hast du den Flow?</h1>
-            <p>16 Schläge. Ein Versuch. Triff den Takt und zeig, wie gut dein Zeitgefühl ist.</p>
+          <div><span class="kicker">Rhythmustraining</span><h1>Hast du den Flow?</h1>
+            <p>Triff 16 Schläge im Takt und prüfe dein Timing.</p>
           </div>
-          <span class="flow-live-badge">● SPIEL</span>
         </div>
 
         <div class="rap-game-switch" role="tablist" aria-label="Flow Spielmodus">
           <button id="flowShowTap" class="active" role="tab" aria-selected="true" aria-controls="tapGamePanel" type="button">⚡ Rhythmusspiel</button>
-          <button id="flowShowRap" role="tab" aria-selected="false" aria-controls="rapPanel" type="button">🎙 Rap Analyse <span class="rap-beta">BETA</span></button>
+          <button id="flowShowRap" role="tab" aria-selected="false" aria-controls="rapPanel" type="button">🎙 Rap-Analyse <span class="rap-beta">Beta</span></button>
         </div>
         <div id="tapGamePanel" role="tabpanel">
         <div class="flow-layout">
@@ -127,7 +126,7 @@
               </div>
               <div class="flow-modes" role="group" aria-label="Eingabemodus">
                 <button type="button" class="active" data-flow-mode="tap" aria-pressed="true">✦ Tippen</button>
-                <button type="button" data-flow-mode="mic" aria-pressed="false">◉ Mikrofon Test</button>
+                <button type="button" data-flow-mode="mic" aria-pressed="false">◉ Mikrofontest</button>
               </div>
             </div>
             <div class="flow-stage" id="flowStage">
@@ -555,6 +554,6 @@
   <script src="flow-challenge.js?v=20261014-de1"></script>
   <script src="rap-audio.js?v=20261015-wav1"></script>
   <script src="rap-flow.js?v=20261015-wav1"></script>
-  <script src="ecosystem.js?v=1"></script>
+  <script src="ecosystem.js?v=2"></script>
 </body>
 </html>
