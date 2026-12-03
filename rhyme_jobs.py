@@ -45,10 +45,11 @@ class Manager:
             self._cleanup()
             existing_id=self.by_key.get(key)
             if existing_id and existing_id in self.jobs:
-                if self.jobs[existing_id]["status"]!="failed":
+                old=self.jobs[existing_id]
+                empty=old["status"]=="done" and isinstance(old["result"],dict) and old["result"].get("rhymes")==[]
+                if old["status"]!="failed" and not empty:
                     return existing_id
-                # A failed attempt must never poison the retry button for 15 minutes.
-                self.jobs.pop(existing_id,None)
+                # Keep the old result available to current pollers; a new request can retry.
                 self.by_key.pop(key,None)
             pending=sum(1 for j in self.jobs.values() if j["status"] in ("queued","working"))
             if pending>=self.max_jobs:

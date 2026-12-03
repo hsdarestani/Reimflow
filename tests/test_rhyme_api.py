@@ -26,6 +26,22 @@ class WireResponse(Response):
 
 
 class RhymeModelsTest(unittest.TestCase):
+    def test_empty_results_are_not_cached(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp, patch.object(api,"DB_PATH",tmp+"/cache.sqlite"):
+            api.cache_put("empty",{"rhymes":[],"quality_reviewed":True})
+            self.assertIsNone(api.cache_get("empty"))
+            with api.db() as c:
+                c.execute("INSERT INTO cache VALUES(?,?,?)",("old",json.dumps({"rhymes":[]}),int(api.time.time())))
+            self.assertIsNone(api.cache_get("old"))
+            api.cache_put("good",{"rhymes":[{"word":"Pracht"}]})
+            self.assertEqual(api.cache_get("good")["rhymes"][0]["word"],"Pracht")
+
+    def test_cross_boundary_slant_requires_phonetic_evidence(self):
+        self.assertTrue(api.rhyme_lexicon.cross_boundary_match("ˈkaltənaxt","ˈkaltə naxt"))
+        self.assertFalse(api.rhyme_lexicon.cross_boundary_match("ˈkaltənaxt","ˈɡʁoːsə maxt"))
+        self.assertFalse(api.rhyme_lexicon.cross_boundary_match("ˈkaltənaxt","naxt"))
+
     def test_compact_generation_and_review_preserve_public_fields(self):
         wire={"a":{"p":"Nacht","i":"naxt","s":1,"l":"Deutsch","c":None,"n":""},
               "r":[{"w":"Pracht","p":"Pracht","i":"praxt","s":1,"t":"Nomen","g":"Standard","k":"Perfekter Reim"}]}

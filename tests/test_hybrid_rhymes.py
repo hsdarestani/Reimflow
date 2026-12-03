@@ -88,6 +88,16 @@ class HybridTests(unittest.TestCase):
                 self.assertLessEqual(len(calls),2)
         finally:manager.pool.shutdown(wait=True)
 
+    def test_sparse_name_pronunciation_recovery_is_explicit(self):
+        for query in ("Bellingham","Haaland","Griezmann","Osimhen"):
+            variants,source=lex.pronunciation_info(query)
+            self.assertTrue(variants,query)
+            for alternative in lex.recovery_pronunciations(query,variants):
+                self.assertNotIn(alternative,variants)
+                rows=lex.retrieve_variants(query,(alternative,),"inferred",limit=12)
+                self.assertTrue(all(r["strength"]=="brauchbar" and lex.lookup(r["word"]) for r in rows),query)
+            print("RARE QUERY",query,"original",len(lex.retrieve_variants(query,variants,source)),"recovery",len(lex.recovery_pronunciations(query,variants)))
+
     def test_exact_query_and_no_fake_perfect(self):
         self.assertEqual(lex.analysis("Benzema",lex.pronunciation("Benzema"))["input"],"Benzema")
         self.assertNotEqual(lex.analysis("Benzema",lex.pronunciation("Benzema"))["input"],"Karim Benzema")

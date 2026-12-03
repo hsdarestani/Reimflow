@@ -274,6 +274,15 @@ function renderRhymes(errorMessage=""){
     $("#retrySearch")?.addEventListener("click",()=>searchRhymes(true));return;
   }
   if(!rows.length){
+    if(state.aiResults.length){
+      list.innerHTML='<div class="search-empty"><div class="empty-glyph">∿</div><strong>Keine Treffer mit diesen Filtern.</strong><p>Für deine Suche sind Reime vorhanden. Entferne die Filter, um sie zu sehen.</p><button class="secondary-btn compact" id="clearRhymeFilters">Alle Reime anzeigen</button></div>';
+      $("#clearRhymeFilters").addEventListener("click",()=>{
+        state.category="Alle";state.syllables="Alle";
+        $("#categoryFilters button").forEach(b=>b.classList.toggle("active",b.dataset.category==="Alle"));
+        $("#syllableFilter").value="Alle";renderRhymes();
+      });
+      return;
+    }
     list.innerHTML='<div class="search-empty"><div class="empty-glyph">∿</div><strong>Keine bestätigten Reime für diesen Suchversuch.</strong><p>Das bedeutet nicht, dass es keine Reime gibt. Versuche die Suche erneut oder gib das letzte Wort alleine ein. Bei mehrteiligen Eingaben werden Endwort und Gesamtphrase getrennt geprüft.</p><button class="secondary-btn compact" id="refineSearch">Neu analysieren</button><button class="secondary-btn compact" id="findAnchorOnly" hidden>Nur letztes Wort suchen</button></div>';
     const preview=state.aiResults.length===0?window.ReimflowRhymePreviews?.find(state.currentQuery):null;
     if(preview){
