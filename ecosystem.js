@@ -79,6 +79,14 @@
   function renderBanner() {
     const banner = $("#ec-demo-banner");
     banner.hidden = !data.demo;
+    const account = $("#accountStatus");
+    if (data.demo) {
+      account.textContent = "Demo-Profil";
+      account.dataset.go = "hub";
+    } else if (account.dataset.go === "hub") {
+      account.dataset.go = "profile";
+      account.textContent = data.user ? "@"+data.user.username : "Anmelden";
+    }
     if (data.demo) banner.innerHTML = '<div><strong>Präsentationsmodus</strong> <span>· '+esc(data.user.display_name)+'</span></div><div class="ec-actions">'+nav("Creator Hub","hub")+nav("Rolle wechseln","settings")+btn("Beenden","demo-exit")+'</div>';
     $("#ec-demo-settings").innerHTML = '<section class="ec-panel"><h2>Präsentationsmodus</h2><p>Vier Demo-Profile in einem eigenen Arbeitsbereich. Käufe, Erlöse und Moderation in der Demo betreffen ausschließlich diese Sitzung.</p><div class="ec-actions">'+Object.entries(roles).map(([id,label])=>btn(label,"demo",id,data.demo&&data.user.role===id)).join("")+'</div></section>';
   }
@@ -220,6 +228,7 @@
     return '<article class="ec-performance"><div class="ec-row"><div><h3>'+esc(item.title)+'</h3><span>'+esc(item.author?.display_name || "")+'</span></div>'+stateTag(item.status)+'</div>'+
       (item.text?'<p>'+text(item.text)+'</p>':"")+
       (item.has_recording?audio("performance",item.id,"Performance "+item.title):"")+
+      (item.author?.username?btn("Creator-Profil","creator-profile",item.owner):"")+
       (item.feedback?'<p><strong>Feedback:</strong> '+text(item.feedback)+'</p>':"")+
       (item.owner===data.user?.id?btn("Einreichung zurückziehen","work-withdraw",item.id):"")+'</article>';
   }
@@ -263,7 +272,7 @@
       '<section class="ec-panel"><h2>Fan-Vorteile</h2><p>Dein Zugang: <strong>'+esc(access[data.membership.access])+'</strong></p><p>'+esc(data.settings.benefit)+'</p>'+
       (data.settings.mentorship?'<p>Für ausgewählte Beiträge bietet die Redaktion individuelles Feedback an. Reiche deine Performance über die Community ein.</p>':"")+
       '<div class="ec-actions">'+nav("Challenges","challenges")+nav("Masterclass","academy")+'</div></section>'+
-      '<section class="ec-panel"><h2>Talent entdecken</h2>'+list(data.leaders,l=>'<div class="ec-row"><span>'+esc(l.author?.display_name || "")+'</span><strong>'+l.xp+' XP</strong></div>',"Die Rangliste füllt sich mit den ersten abgeschlossenen Lektionen.")+
+      '<section class="ec-panel"><h2>Talent entdecken</h2>'+list(data.leaders,l=>'<div class="ec-row"><span>'+esc(l.author?.display_name || "")+'</span><strong>'+l.xp+' XP</strong>'+btn("Creator-Profil","creator-profile",l.owner)+'</div>',"Die Rangliste füllt sich mit den ersten abgeschlossenen Lektionen.")+
       nav("Community ansehen","community")+'</section>'+
       '<section class="ec-panel"><h2>Lizenzbibliothek</h2>'+purchases()+'</section>'+
       '<section class="ec-panel"><h2>Producer-Aktivität</h2><p>Demo-Auszahlungsstatus: deaktiviert · '+data.settings.commission+' % Plattformanteil im Sandbox-Checkout.</p>'+
@@ -510,6 +519,14 @@
       draft={...draft,beat_id:beat.id,bpm:beat.bpm}; dialog.close(); window.go("studio");
     },
     producer:id=>{marketKey=id;dialog.close();window.go("market");},
+    "creator-profile":id=>{
+      const who = Number(id);
+      const posts = data.work.filter(item=>item.owner===who && ["published","featured"].includes(item.status));
+      const author = posts[0]?.author || data.leaders.find(l=>l.owner===who)?.author;
+      if (!author) return;
+      viewDialog(author.display_name,'<p>@'+esc(author.username)+'</p><p>'+text(author.bio || "")+'</p><h3>Veröffentlichte Beiträge</h3>'+
+        list(posts,item=>'<div class="ec-row"><strong>'+esc(item.title)+'</strong>'+stateTag(item.status)+'</div>',"Noch keine veröffentlichten Beiträge."));
+    },
     "listing-new":()=>{if(auth()) listingForm();},
     "listing-edit":id=>listingForm(data.beats.find(b=>b.id===Number(id))),
     bookmark:async id=>{
