@@ -61,3 +61,17 @@ class Phase2Holdout(unittest.TestCase):
         rows=lex.retrieve_variants("Jude Bellingham",p,s);self.assertGreaterEqual(len(rows),5)
         self.assertTrue(all(r["strength"]=="brauchbar" for r in rows))
         self.assertEqual(lex.analysis("Jude Bellingham",p[0])["input"],"Jude Bellingham")
+
+    def test_empty_search_sound_fallback(self):
+        queries=("Schmetterling","Bahnhofsvorplatz","Gianluigi Donnarumma","Erling Haaland","Bukayo Saka","Pedri","Harry Kane","Victor Osimhen","Federico Valverde","Neymar Junior","Alexander Isak","Florian Wirtz","Pepsi","Microsoft","Dior","Gucci","Balenciaga","Dolce vita","Verzweiflng")
+        report=[]
+        for query in queries:
+            variants,source=lex.pronunciation_info(query)
+            rows=lex.fallback_rhymes(query,variants)
+            report.append({"query":query,"count":len(rows),"sample":[r["word"] for r in rows[:3]]})
+            self.assertTrue(all(r["german_valid"] and r["strength"]=="brauchbar" and r["approximation"] and lex.lookup(r["word"]) for r in rows),query)
+            self.assertEqual(len({r["word"].casefold() for r in rows}),len(rows))
+            self.assertFalse(any(r["word"].casefold()==query.split()[-1].casefold() for r in rows),query)
+        print("FALLBACK ACCEPTANCE",json.dumps(report,ensure_ascii=False),flush=True)
+        self.assertTrue(all(r["count"]>0 for r in report),report)
+        self.assertEqual(lex.fallback_rhymes("!!!",()),[])
