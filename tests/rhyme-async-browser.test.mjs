@@ -6,7 +6,7 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let browser;
 try{
  await sleep(500);
- browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ browser=await chromium.launch({headless:true,executablePath:process.env.REIMFLOW_CHROMIUM||undefined,args:["--no-sandbox"]});
  for(const width of [390,1280]){
   const page=await browser.newPage({viewport:{width,height:844},baseURL:"http://127.0.0.1:8196"});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -34,7 +34,8 @@ try{
         score:0,confidence:0,scope:"end_word",explanation:"Test reviewed response"}]})});
   });
   await page.goto("/",{waitUntil:"domcontentloaded"});
-  await page.locator(width<600?".mobile-nav [data-go='rhymes']":".desktop-nav [data-go='rhymes']").click();
+  await page.locator(width<600?".mobile-nav [data-go='more']":".desktop-nav [data-go='more']").click();
+  await page.locator(".more-tile[data-go='rhymes']").click();
   await page.locator("#rhymeQuery").fill("Jude Bellingham");
   const firstStarted=performance.now();
   await page.locator("#rhymeSearchForm button[type=submit]").click();

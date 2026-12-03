@@ -7,7 +7,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const errors=[];
 try{
   await delay(600);
-  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+  browser=await chromium.launch({headless:true,executablePath:process.env.REIMFLOW_CHROMIUM||undefined,args:["--no-sandbox"]});
   for(const size of [{width:1366,height:850},{width:390,height:844}]){
     const context=await browser.newContext({viewport:size,isMobile:size.width<500,deviceScaleFactor:1});
     const page=await context.newPage();
@@ -19,8 +19,8 @@ try{
     await page.waitForTimeout(1000);
     console.log("BOOT",size.width,await page.evaluate(()=>({scripts:[...document.scripts].map(s=>s.src.split("/").at(-1)),active:document.querySelector(".page.active")?.dataset.page,appState:typeof state, errors:window.__reimflow_errors||[]})));
     const selector=size.width<500?".mobile-nav [data-go]":".desktop-nav [data-go]";
-    // Four clear primary destinations, with Beats/Community/Profile under Entdecken.
-    for(const name of ["home","rhymes","flow","more"]){
+    // Primary product destinations and the existing features under Entdecken.
+    for(const name of ["home","studio","academy","more"]){
       const button=page.locator(selector+'[data-go="'+name+'"]');
       assert.equal(await button.count(),1,"Missing primary tab "+name+" on "+size.width+"px");
       await button.click({timeout:5000});
@@ -28,14 +28,15 @@ try{
       const active=await page.locator(".page.active").getAttribute("data-page");
       assert.equal(active,name,"navigation failed on "+size.width+"px for "+name);
     }
-    for(const name of ["beats","community","profile","premium"]){
+    for(const name of ["beats","community","profile","premium","rhymes","flow"]){
       await page.locator(selector+'[data-go="more"]').click({timeout:5000});
       await page.locator('.page[data-page="more"] .more-tile[data-go="'+name+'"]').click({timeout:5000});
       const active=await page.locator(".page.active").getAttribute("data-page");
       assert.equal(active,name,"secondary navigation failed on "+size.width+"px for "+name);
       assert.equal(await page.locator(selector+'[data-go="more"].active').count(),1,"Entdecken should remain selected for "+name);
     }
-    await page.locator(selector+'[data-go="rhymes"]').click({timeout:5000});
+    await page.locator(selector+'[data-go="more"]').click({timeout:5000});
+    await page.locator('.more-tile[data-go="rhymes"]').click({timeout:5000});
     assert.equal(await page.locator(".advanced-filters:not([open])").count(),1);
     await page.locator(".advanced-filters summary").click({timeout:5000});
     assert.equal(await page.locator(".advanced-filters[open] #categoryFilters").count(),1);

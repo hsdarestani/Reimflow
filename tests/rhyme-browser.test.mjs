@@ -7,7 +7,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let browser;
 try{
   await delay(500);
-  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+  browser=await chromium.launch({headless:true,executablePath:process.env.REIMFLOW_CHROMIUM||undefined,args:["--no-sandbox"]});
   for(const viewport of [{width:1280,height:850},{width:390,height:844}]){
     const context=await browser.newContext({viewport,baseURL:"http://127.0.0.1:8195"});
     const page=await context.newPage(),errors=[];
@@ -60,7 +60,8 @@ try{
       })});
     });
     await page.goto("/",{waitUntil:"domcontentloaded"});
-    const nav=viewport.width<600?".mobile-nav [data-go='rhymes']":".desktop-nav [data-go='rhymes']";
+    await page.locator(viewport.width<600?".mobile-nav [data-go='more']":".desktop-nav [data-go='more']").click();
+    const nav=".more-tile[data-go='rhymes']";
     await page.locator(nav).click();
     await page.locator("#rhymeQuery").fill("Blue Talisman");
     await page.locator("#rhymeSearchForm button[type='submit']").click();

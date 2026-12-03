@@ -21,6 +21,7 @@ async function refresh(){
  if(!response.ok)throw Error("Community Daten nicht verfügbar.");
  const data=await response.json();if(!data.ok)throw Error("Serverantwort ungültig.");
  Object.assign(app,data,{ready:true});
+ window.dispatchEvent(new CustomEvent("reimflow:account",{detail:{user:app.user,theme:data.theme}}));
  if(typeof state!=="undefined"){state.favorites=app.favorites.slice();state.points=app.user?.points||0;if(typeof updatePoints==="function")updatePoints();if(typeof renderRhymes==="function")renderRhymes();}
  renderCommunity();renderBeats();renderProfile();renderLoginState();
 }
@@ -115,7 +116,7 @@ $("#reportForm")?.addEventListener("submit",async e=>{e.preventDefault();try{awa
 const premium=$("#premiumTestButton");if(premium){premium.disabled=true;premium.textContent="Bald verfügbar";}
 $$("#communityFeed [data-community-tab]").forEach(b=>b.addEventListener("click",()=>{}));
 $$("[data-community-tab]").forEach(b=>b.addEventListener("click",()=>{$$("[data-community-tab]").forEach(x=>x.classList.toggle("active",x===b));$$(".community-tab").forEach(x=>x.classList.toggle("active",x.id===(b.dataset.communityTab==="feed"?"communityFeed":"testerQueue")))}));
-window.ReimflowPlatform={renderCommunity,renderBeats,renderProfile,toggleFavorite,saveScore,openAuth,refresh};
+window.ReimflowPlatform={renderCommunity,renderBeats,renderProfile,toggleFavorite,saveScore,openAuth,refresh,request};
 const params=new URLSearchParams(location.search);
 const verification=params.get("verify");passwordResetToken=params.get("reset");
 if(verification||passwordResetToken){history.replaceState(null,"",location.pathname+location.hash)}
