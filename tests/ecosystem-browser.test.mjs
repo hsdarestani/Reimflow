@@ -86,6 +86,9 @@ try {
     const beat=page.locator(".ec-beat").filter({hasText:"Kopfsteinpflaster"});
     assert.equal(await page.locator(".ec-beat").count(),1);
     const player=beat.locator("audio");
+    const preview=await page.request.get(base+await player.getAttribute("src"),{headers:{Range:"bytes=0-43"}});
+    assert.equal(preview.status(),206);
+    assert.equal((await preview.body()).subarray(0,4).toString(),"RIFF");
     await player.evaluate(audio=>audio.play());
     await page.waitForFunction(()=>document.querySelector(".ec-beat audio").currentTime>0);
     await beat.locator('[data-ec="beat"]').click();

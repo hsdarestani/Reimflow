@@ -228,7 +228,7 @@
     return '<article class="ec-performance"><div class="ec-row"><div><h3>'+esc(item.title)+'</h3><span>'+esc(item.author?.display_name || "")+'</span></div>'+stateTag(item.status)+'</div>'+
       (item.text?'<p>'+text(item.text)+'</p>':"")+
       (item.has_recording?audio("performance",item.id,"Performance "+item.title):"")+
-      (item.author?.username?btn("Creator-Profil","creator-profile",item.owner):"")+
+      (item.author?.username&&["published","featured"].includes(item.status)?btn("Creator-Profil","creator-profile",item.owner):"")+
       (item.feedback?'<p><strong>Feedback:</strong> '+text(item.feedback)+'</p>':"")+
       (item.owner===data.user?.id?btn("Einreichung zurückziehen","work-withdraw",item.id):"")+'</article>';
   }
@@ -643,8 +643,14 @@
     }
     document.querySelectorAll(".ec audio").forEach(player=>player.pause());
     page=destination;
-    if (data) render();
-    if(pages.includes(page)) void load().catch(error=>failure(error));
+    if (!pages.includes(page)) return;
+    const target = $("#ec-"+page);
+    if (target) target.innerHTML = '<p class="ec-muted" role="status">Wird geladen …</p>';
+    void load().catch(error=>{
+      if (page!==destination) return;
+      if (data) render();
+      failure(error);
+    });
   }
   window.addEventListener("reimflow:page",event=>openPage(event.detail));
   window.addEventListener("reimflow:account",()=>{
