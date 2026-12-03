@@ -124,11 +124,17 @@ try {
       await action(page,"record-analyze").click();
       await page.getByText("75 % Einsätze am Raster").waitFor();
     }
-    if(live) {
-      await set(page,"rhymes","query","Konkurrenz");
-      await submit(page,"rhymes").click();
-      await page.locator("#ec-rhymes [data-ec=note-seed]").first().waitFor({timeout:110000});
-    }
+    if (!live) await page.route("**/api/rhymes",route=>route.fulfill({json:{rhymes:[{word:"Lizenz"}]}}));
+    await set(page,"rhymes","query","Konkurrenz");
+    const searched=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/rhymes"
+      && response.request().method()==="POST",{timeout:15000});
+    await submit(page,"rhymes").click();
+    const rhymeResponse=await searched;
+    assert.ok(rhymeResponse.ok(),"Rhyme endpoint returned HTTP "+rhymeResponse.status());
+    const rhymeNote=page.locator("#ec-rhymes [data-ec=note-seed]").first();
+    await rhymeNote.waitFor({timeout:100000});
+    await rhymeNote.click();
+    assert.ok(await page.locator('[data-action="note"] [name="word"]').inputValue());
     await open(page,"challenges");
     await action(page,"challenge").click();
     await set(page,"submit-work","title","Vier Zeilen bei Nacht");
