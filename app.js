@@ -300,30 +300,31 @@ function renderRhymes(errorMessage=""){
   }
   const offline=state.resultSource!=="ai";
   const hasPhrase=state.currentQuery.trim().split(/\s+/).length>1;
-  const scopeTitle={full_phrase:"Ganzer Ausdruck",phrase_variation:"Kreative mehrteilige Reime",end_word:"Reime auf das letzte Wort"};
+  const scopeTitle={full_phrase:"Ganzer Ausdruck",phrase_variation:"Kreative mehrteilige Reime",end_word:"Reime auf das letzte Wort",sound_idea:"Klangideen · keine bestätigten Reime"};
   const grouped=hasPhrase?[
     ...rows.filter(r=>r.scope==="full_phrase"),
     ...rows.filter(r=>r.scope==="phrase_variation"),
     ...rows.filter(r=>!r.scope||r.scope==="end_word")
   ]:rows;
-  grouped.sort((a,b)=>Number(b.strength==="stark")-Number(a.strength==="stark"));
+  grouped.sort((a,b)=>Number(!!a.sound_idea)-Number(!!b.sound_idea)||Number(b.strength==="stark")-Number(a.strength==="stark"));
    const caveat=offline?'<div class="rhyme-offline-note"><strong>Noch ungeprüfte Vorschläge</strong><p>Diese Wörter haben ähnliche Endungen. Aussprache, Betonung und Reimqualität sind nicht geprüft. Bitte selbst anhören oder die Suche später erneut versuchen.</p><button class="secondary-btn compact" id="retryOnlineSearch">Suche erneut versuchen</button></div>':"";
   let lastScope="";
   const prior=new Map([...list.querySelectorAll("article.rhyme-card")].map(card=>[card.querySelector("[data-fav]")?.dataset.fav,card]));
   const template=document.createElement("template");
   template.innerHTML=caveat+grouped.map(r=>{
-    const scope=hasPhrase?(r.scope||"end_word"):"end_word";
+    const scope=r.sound_idea?"sound_idea":hasPhrase?(r.scope||"end_word"):"end_word";
     const heading=scope!==lastScope?(lastScope=scope,'<div class="rhyme-group-title">'+escapeHtml(scopeTitle[scope]||"Reime aufs Endwort")+'</div>'):"";
     const fav=state.favorites.includes(r.word);
     const strength=r.strength==="stark"?"stark":"brauchbar";
-    const label=offline?"IDEE":strength==="stark"?"STARK":"NAH";
+    const idea=offline||r.sound_idea;
+    const label=idea?"IDEE":strength==="stark"?"STARK":"NAH";
     const tone=strength==="stark"?"elite":"good";
     return heading+'<article class="rhyme-card ai-rhyme '+tone+'"><div class="match-score" title="Reimqualität">'+label+'</div>'+
-    '<div class="rhyme-word"><div class="word-line"><strong>'+escapeHtml(r.word)+'</strong><span class="ai-chip'+(offline?' source-offline':'')+'">'+(offline?'IDEE':'REIM')+'</span></div><small>'+escapeHtml(r.pronunciation||"")+(r.ipa?' · <span class="ipa-inline">'+escapeHtml(r.ipa)+'</span>':"")+'</small></div>'+
+    '<div class="rhyme-word"><div class="word-line"><strong>'+escapeHtml(r.word)+'</strong><span class="ai-chip'+(idea?' source-offline':'')+'">'+(idea?'IDEE':'REIM')+'</span></div><small>'+escapeHtml(r.pronunciation||"")+(r.ipa?' · <span class="ipa-inline">'+escapeHtml(r.ipa)+'</span>':"")+'</small></div>'+
     '<div class="tag-row"><span class="micro-tag">'+escapeHtml(r.category||"Sonstiges")+'</span><span class="micro-tag">'+escapeHtml(String(r.syllables||"?"))+' Silben</span><span class="micro-tag">'+escapeHtml(rhymeKindLabel(r.kind||"Klangreim"))+'</span><span class="micro-tag">'+escapeHtml(r.register||"Standard")+'</span></div>'+
     '<div class="result-actions"><button class="icon-btn speak-result" data-word="'+escapeAttr(r.word)+'" aria-label="Aussprache anhören">♫</button><button class="favorite-btn '+(fav?"active":"")+'" data-fav="'+escapeAttr(r.word)+'" aria-label="Favorit">♥</button>'+
      (offline?'':'<button class="icon-btn rhyme-feedback-btn" data-rhyme-vote="1" data-word="'+escapeAttr(r.word)+'" aria-label="Guter Reim" title="Guter Reim">👍</button><button class="icon-btn rhyme-feedback-btn" data-rhyme-vote="-1" data-word="'+escapeAttr(r.word)+'" aria-label="Schwacher Reim" title="Schwacher Reim">👎</button>')+'</div>'+
-    '<details class="rhyme-explanation"><summary>Warum passt der Reim?</summary><p><strong>'+(offline?"Ungeprüfte Idee":"Klang geprüft")+'</strong> · '+escapeHtml(r.explanation||"")+'</p></details></article>';
+    '<details class="rhyme-explanation"><summary>Warum passt der Reim?</summary><p><strong>'+(idea?"Keine bestätigte Reimbeziehung":"Klang geprüft")+'</strong> · '+escapeHtml(r.explanation||"")+'</p></details></article>';
   }).join("");
   for(const card of template.content.querySelectorAll("article.rhyme-card")){
     const old=prior.get(card.querySelector("[data-fav]")?.dataset.fav);
