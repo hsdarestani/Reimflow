@@ -42,6 +42,9 @@ FOREIGN = {
     "pokerface": "ˈpoːkɐˌfɛɪ̯s", "ferrari": "feˈraːri", "blue ferrari": "bluː feˈraːri",
     "ronaldo": "ʁoˈnaldu", "messi": "ˈmesi", "bellingham": "ˈbɛlɪŋəm",
     "lamborghini": "lamborˈɡiːni", "louis vuitton": "lwi vɥiˈtɔ̃",
+    # Spanish/Italian name endings adapted to German rap phonetics, not claims of native accent.
+    "aventador": "avɛntaˈdoːɐ̯", "pacino": "paˈtʃiːno", "al pacino": "al paˈtʃiːno",
+    "lamborghini aventador": "lamborˈɡiːni avɛntaˈdoːɐ̯",
 }
 WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 QUERY_WORD = re.compile(r"[^\W\d_]+(?:[-’'][^\W\d_]+)*", re.UNICODE)
@@ -433,18 +436,22 @@ def fallback_rhymes(query, variants, limit=12):
     if not available() or not variants:
         return []
     anchor_word=query.split()[-1].casefold()
-    anchors=[]
+    anchors=[]; weak_anchors=[]
     german=g2p.phonemize(query.split()[-1],"de")
     for ipa in tuple(dict.fromkeys((*variants[:2],german))):
         if not ipa:continue
         end=ipa.split()[-1]
         p=[x for x in phones(end) if x not in ("ˈ","ˌ")]
         nuclei=[i for i,x in enumerate(p) if vowel(x)]
-        for i in nuclei[-2:][::-1]:
+        # Prioritize the full stressed rhyme core, then longer shifted tails.
+        if tail(end) and end not in anchors:anchors.append(end)
+        for i in nuclei[-2:]:
             if p[i][0] not in ("ə","ɐ") or i==nuclei[-1]:
                 a="ˈ"+"".join(p[i:])
-                if tail(a) and a not in anchors:anchors.append(a)
-        if tail(end) and end not in anchors:anchors.append(end)
+                if not tail(a):continue
+                if len(tail(a).split("|"))==1 and len(nuclei)>1:
+                    if a not in weak_anchors:weak_anchors.append(a)
+                elif a not in anchors:anchors.append(a)
     # First prefer a real rhyme on an explicitly shifted final syllable.
     out=[];seen={anchor_word,query.casefold()}
     def append(row,anchor,reason):
@@ -456,6 +463,8 @@ def fallback_rhymes(query, variants, limit=12):
                     "explanation":reason+" /"+anchor+"/; kein exakter Reim des Gesamtausdrucks."})
     for a in anchors:
         for row in retrieve(query,a,limit):
+            # Never elevate one shared open vowel to a rhyme for a long word.
+            if len(tail(a).split("|"))==1 and syllables(variants[0].split()[-1])>1:continue
             append(row,a,"Klang des Wortendes, ggf. mit verschobener Betonung")
             if len(out)>=limit:return out
     if len(out)>=5:return out
@@ -492,6 +501,14 @@ def fallback_rhymes(query, variants, limit=12):
         append(row,a,"Freie Assonanz (ähnliche Vokale und Lautfolge)")
         if len(out)>before:families.add(lemma.casefold())
         if len(out)>=limit:break
+    if not out:
+        # Last-tier writing prompts only: a shared vowel is not a rhyme.
+        for a in weak_anchors:
+            for row in retrieve(query,a,limit):
+                before=len(out)
+                append(row,a,"Nur ähnlicher Endvokal; keine bestätigte Reimbeziehung")
+                if len(out)>before:out[-1].update(kind="Assonance",sound_idea=True)
+                if len(out)>=limit:return out
     return out
 
 
