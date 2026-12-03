@@ -80,7 +80,7 @@ function go(page){
     b.classList.toggle("active",active);
     if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
   });
-  window.scrollTo({top:0,behavior:"smooth"});
+  window.scrollTo({top:0,behavior:"instant"});
   if(page==="community")renderCommunity();
   if(page==="beats")renderBeats();
   if(page==="profile")renderProfile();

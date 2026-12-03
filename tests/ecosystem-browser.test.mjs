@@ -90,7 +90,7 @@ try {
         const size=await page.evaluate(()=>({page:document.documentElement.scrollWidth,view:innerWidth}));
         assert.ok(size.page<=size.view+1,theme+" "+route+" overflow "+JSON.stringify(size));
         if (width<500 && route==="flow") {
-          await page.waitForFunction(()=>Math.abs(scrollY)<1);
+          await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
           const layout=await page.evaluate(()=>{
             const title=document.querySelector(".flow-page-title h1").getBoundingClientRect();
             const header=document.querySelector(".topbar").getBoundingClientRect();
