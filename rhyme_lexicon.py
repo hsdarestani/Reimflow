@@ -422,6 +422,77 @@ def retrieve(query, ipa, limit=40):
             break
     return result
 
+
+def fallback_rhymes(query, variants, limit=12):
+    """Last-resort sound suggestions, never exact rhymes. No invented words.
+
+    Try the final audible syllable with shifted stress, then dictionary
+    assonance with matching vowel sequence and bounded consonant distance.
+    Only called after strict phonetic retrieval finds no results.
+    """
+    if not available() or not variants:
+        return []
+    anchor_word=query.split()[-1].casefold()
+    anchors=[]
+    for ipa in variants[:2]:
+        end=ipa.split()[-1]
+        p=[x for x in phones(end) if x not in ("ˈ","ˌ")]
+        nuclei=[i for i,x in enumerate(p) if vowel(x)]
+        for i in nuclei[-2:][::-1]:
+            if p[i][0] not in ("ə","ɐ") or i==nuclei[-1]:
+                a="ˈ"+"".join(p[i:])
+                if tail(a) and a not in anchors:anchors.append(a)
+        if tail(end) and end not in anchors:anchors.append(end)
+    # First prefer a real rhyme on an explicitly shifted final syllable.
+    out=[];seen={anchor_word,query.casefold()}
+    def append(row,anchor,reason):
+        folded=row["word"].casefold()
+        if folded in seen:return
+        seen.add(folded)
+        out.append({**row,"strength":"brauchbar","kind":"Slant Rhyme",
+                    "scope":"end_word","approximation":True,
+                    "explanation":reason+" /"+anchor+"/; kein exakter Reim des Gesamtausdrucks."})
+    for a in anchors:
+        for row in retrieve(query,a,limit):
+            append(row,a,"Klang des Wortendes, ggf. mit verschobener Betonung")
+            if len(out)>=limit:return out
+    if len(out)>=5:return out
+    # Broader assonance: same stressed vowel family, similar vowel sequence,
+    # and prefer close full phonetic tails. Search bounded indexed buckets.
+    candidates=[]
+    with closing(connect()) as db:
+        for a in anchors:
+            t=tail(a); key=coarse_key(t)
+            if not key:continue
+            group=key.split(":")[0]+":"
+            x=t.split("|")
+            vx=[p for p in x if vowel(p)]
+            if not vx or vx[0][0] in ("ə","ɐ"):continue
+            rows=db.execute("SELECT word,ipa,rank,categories,lemma,tail FROM lex WHERE coarse>=? AND coarse<? AND rank<100000 ORDER BY rank LIMIT 1000",(group,group[:-1]+";")).fetchall()
+            for word,ipa,rank,cats,lemma,ct in rows:
+                folded=word.casefold()
+                if folded in seen or folded in EXCLUDE or folded in FUNCTION_WORDS or not ct:continue
+                y=ct.split("|");vy=[p for p in y if vowel(p)]
+                if len(vx)!=len(vy) or any(substitution(v,w)>.65 for v,w in zip(vx,vy)):continue
+                d=weighted_distance(x,y)
+                if d>max(1.7,min(3.0,.65*max(len(x),len(y)))):continue
+                # A shared single open vowel alone is too weak to call a rhyme.
+                if len(x)==len(y)==1:continue
+                categories=[c for c in cats.split(",") if c] or ["Sonstiges"]
+                row={"word":word,"ipa":ipa,"pronunciation":ipa,"syllables":syllables(ipa),
+                     "category":categories[0],"categories":categories,"register":"Umgangssprache" if "Umgangssprache" in categories else "Standard",
+                     "german_valid":True,"score":0,"confidence":0}
+                candidates.append((d/max(len(x),len(y)),d,rank,word,lemma,a,row))
+    families=set()
+    for _,_,_,_,lemma,a,row in sorted(candidates,key=lambda r:r[:4]):
+        if lemma.casefold() in families:continue
+        before=len(out)
+        append(row,a,"Freie Assonanz (ähnliche Vokale und Lautfolge)")
+        if len(out)>before:families.add(lemma.casefold())
+        if len(out)>=limit:break
+    return out
+
+
 def retrieve_variants(query, variants, source, limit=40):
     if source in ("inferred","variant"):limit=min(limit,25)
     result=[]; seen=set()
