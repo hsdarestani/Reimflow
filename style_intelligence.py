@@ -51,6 +51,11 @@ def connect(path):
         ending TEXT NOT NULL, word_count INTEGER NOT NULL, syllables_est INTEGER NOT NULL,
         repeated_ending INTEGER NOT NULL, occurrences INTEGER NOT NULL,
         PRIMARY KEY(source_id,ending,word_count,syllables_est,repeated_ending))""")
+    c.execute("""CREATE TABLE IF NOT EXISTS rf_phonetic_patterns (
+        source_id TEXT NOT NULL REFERENCES rf_lyric_sources(source_id) ON DELETE CASCADE,
+        anchor_key TEXT NOT NULL, relation TEXT NOT NULL, syllables INTEGER NOT NULL,
+        occurrences INTEGER NOT NULL, PRIMARY KEY(source_id,anchor_key,relation,syllables))""")
+    c.execute("CREATE INDEX IF NOT EXISTS rf_phonetic_anchor ON rf_phonetic_patterns(anchor_key)")
     c.execute("""CREATE TABLE IF NOT EXISTS rf_rhyme_feedback (
         user_id INTEGER NOT NULL REFERENCES rf_users(id) ON DELETE CASCADE,
         query_hash TEXT NOT NULL, word TEXT NOT NULL,
@@ -99,6 +104,47 @@ def analyze(text):
     rows = [(s, w, y, int(seen[s] >= 2), n) for (s, w, y), n in counts.items()]
     return rows, lines
 
+def analyze_phonetic(text):
+    """Extract abstract, dictionary-attested nearby end-rhyme relations; no text or word pairs retained."""
+    import rhyme_lexicon as lex
+    if not lex.available(): return []
+    counts=collections.Counter(); recent=[]; memo={}
+    for line in text.splitlines()[:20000]:
+        words=WORD.findall(line)
+        if not 2<=len(words)<=60:
+            recent=[]; continue
+        word=words[-1]
+        if word not in memo:
+            readings=lex.lookup(word)
+            memo[word]=readings[0][1] if readings else ""
+        ipa=memo[word]
+        key=lex.coarse_key(lex.tail(ipa)) if ipa else ""
+        if key:
+            for previous_word,previous_ipa in recent:
+                if previous_word.casefold()==word.casefold():continue
+                match=lex.match(previous_ipa,ipa)
+                if match:
+                    count=lex.syllables(lex.tail(ipa).replace("|",""))
+                    counts[(key,match[0],min(8,count))]+=1
+        recent=(recent+[(word,ipa)])[-4:] if ipa else []
+    return [(*k,v) for k,v in counts.items()]
+
+
+def phonetic_context(path,ipa):
+    """Bounded aggregate retrieval; only patterns supported by multiple active songs."""
+    import rhyme_lexicon as lex
+    key=lex.coarse_key(lex.tail(ipa)) if ipa else ""
+    if not key:return []
+    try:
+        with connect(path) as c:
+            rows=c.execute("""SELECT p.relation,p.syllables,COUNT(DISTINCT p.source_id),SUM(p.occurrences)
+                FROM rf_phonetic_patterns p JOIN rf_lyric_sources s ON s.source_id=p.source_id
+                WHERE p.anchor_key=? AND s.valid_until>=date('now') GROUP BY p.relation,p.syllables
+                HAVING COUNT(DISTINCT p.source_id)>=2 ORDER BY SUM(p.occurrences) DESC LIMIT 6""",(key,)).fetchall()
+        return [{"relation":r,"syllables":n,"tracks":t,"occurrences":o} for r,n,t,o in rows]
+    except sqlite3.Error:return []
+
+
 def import_licensed(path, *, db_path, artist, title, source_url, rights_ref, valid_until):
     """Read an operator-provided licensed file or stdin, then process in memory."""
     if str(path) == "-":
@@ -129,11 +175,13 @@ def import_licensed_bytes(data, *, db_path, artist, title, source_url, rights_re
         raise ValueError("Invalid or oversized UTF-8 lyrics input")
     text = data.decode("utf-8-sig")
     rows, lines = analyze(text)
+    phonetic_rows=analyze_phonetic(text)
     digest = hashlib.sha256(data).hexdigest()
     source_id = hashlib.sha256((artist+"\0"+title+"\0"+source_url).encode()).hexdigest()[:32]
     with connect(db_path) as c:
         c.execute("PRAGMA foreign_keys=ON")
         c.execute("DELETE FROM rf_lyric_features WHERE source_id=?", (source_id,))
+        c.execute("DELETE FROM rf_phonetic_patterns WHERE source_id=?", (source_id,))
         c.execute("""INSERT INTO rf_lyric_sources
             (source_id,artist,title,source_url,rights_ref,valid_until,digest,lines_analyzed,created_at)
             VALUES (?,?,?,?,?,?,?,?,?)
@@ -145,9 +193,10 @@ def import_licensed_bytes(data, *, db_path, artist, title, source_url, rights_re
         c.executemany("""INSERT INTO rf_lyric_features
             (source_id,ending,word_count,syllables_est,repeated_ending,occurrences)
             VALUES(?,?,?,?,?,?)""", ((source_id,*row) for row in rows))
+        c.executemany("INSERT INTO rf_phonetic_patterns(source_id,anchor_key,relation,syllables,occurrences) VALUES(?,?,?,?,?)",((source_id,*row) for row in phonetic_rows))
         c.commit()
     return {"source_id":source_id,"artist":artist,"lines_analyzed":lines,
-            "feature_rows":len(rows),"raw_lyrics_stored":False}
+            "feature_rows":len(rows),"phonetic_feature_rows":len(phonetic_rows),"raw_lyrics_stored":False}
 
 def _query_hash(query):
     return hashlib.sha256(query.strip().casefold().encode("utf-8")).hexdigest()
@@ -169,7 +218,7 @@ def revision(path, query):
     """Per-query feedback revision plus licensed-corpus fingerprint; no global vote cache bust."""
     try:
         with connect(path) as c:
-            sources=c.execute("""SELECT source_id,digest,valid_until
+            sources=c.execute("""SELECT source_id,digest,valid_until,created_at
                 FROM rf_lyric_sources WHERE valid_until>=date('now')
                 ORDER BY source_id""").fetchall()
             votes=c.execute("""SELECT COUNT(*),COALESCE(MAX(updated_at),0)

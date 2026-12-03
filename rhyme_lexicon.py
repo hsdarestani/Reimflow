@@ -289,6 +289,14 @@ def pronunciation_info(query):
     values=tuple(dict.fromkeys((" ".join(primary)," ".join(alternative))))
     return values,"inferred" if inferred else "variant" if ambiguous else "dictionary"
 
+def recovery_pronunciations(query, known):
+    """Explicitly approximate local rap pronunciation, never a new exact reading."""
+    if not WORD.fullmatch(query): return ()
+    p=g2p.phonemize(query,"de")
+    if not p or not tail(p) or p in known or any(tail(p)==tail(k) for k in known): return ()
+    return (p,)
+
+
 def pronunciation(query):
     values,_=pronunciation_info(query)
     return values[0] if values else ""
@@ -474,6 +482,19 @@ def curated_phrases(query, ipa):
             explanation=row["explanation"]+" Natürliche redaktionelle Wortgruppe, kein behaupteter Vollphrasenreim.")
         out.append(row);seen.add(endpoint)
     return out[:6]
+
+
+def cross_boundary_match(target,candidate_ipa):
+    """Conservative multi-syllable slant across words, including single-word inputs."""
+    if len(target.split())!=1 or len(candidate_ipa.split())<2: return False
+    a=tail(target).split("|") if tail(target) else []
+    b=[p for p in phones(candidate_ipa) if p not in ("ˈ","ˌ")]
+    start=next((i for i,p in enumerate(b) if vowel(p)),len(b))
+    b=b[start:]
+    x=[p for p in a if vowel(p)]; y=[p for p in b if vowel(p)]
+    if len(x)<2 or len(x)!=len(y) or any(substitution(p,q)>.65 for p,q in zip(x,y)):return False
+    if not a or not b or substitution(a[-1],b[-1])>.45:return False
+    return weighted_distance(a,b)<=min(2.0,max(len(a),len(b))*.30)
 
 
 def full_phrase_match(target, candidate_ipa):

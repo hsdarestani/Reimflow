@@ -68,6 +68,20 @@ class StyleIntelligenceTest(unittest.TestCase):
         self.assertEqual(si.status(self.db)["artists_covered"],1)
         self.assertEqual(si.status(self.db)["licensed_tracks"],1)
 
+    def test_phonetic_context_requires_multiple_active_sources(self):
+        from unittest.mock import patch
+        import rhyme_lexicon as lex
+        with patch.object(lex,"available",return_value=True), patch.object(lex,"lookup",side_effect=lambda w: {"weit":((w,"vaɪ̯t"),),"Zeit":((w,"tsaɪ̯t"),)}.get(w,())):
+            first=self.ingest()
+            self.assertEqual(si.phonetic_context(self.db,"vaɪ̯t"),[])
+            second=self.ingest(title="Second test composition")
+            patterns=si.phonetic_context(self.db,"vaɪ̯t")
+            self.assertTrue(patterns)
+            self.assertEqual(patterns[0]["tracks"],2)
+            self.assertGreater(first["phonetic_feature_rows"],0)
+            si.revoke(self.db,second["source_id"])
+            self.assertEqual(si.phonetic_context(self.db,"vaɪ̯t"),[])
+
     def test_feedback_requires_independent_review_and_three_votes(self):
         from hashlib import sha256
         query="Abendnacht"; word="Pracht"
