@@ -1,108 +1,67 @@
-
 (() => {
-  const themes = {
-    "sonic-art": { label: "Pop Comic", color: "#FF603D", comic: "pop" },
-    "comic-graffiti": { label: "Street Graffiti", color: "#C5FA38", comic: "graffiti" },
-    "comic-novel": { label: "Graphic Novel", color: "#E34948", comic: "novel" },
-    "comic-clean": { label: "Clean Comic", color: "#EE7358", comic: "clean" },
-    playful: { label: "Playful", color: "#8B5CF6" },
-    linear: { label: "Linear", color: "#5E6AD2" },
-    "minimal-dark": { label: "Minimal Dark", color: "#F59E0B" },
-    vaporwave: { label: "Vaporwave", color: "#FF00FF" },
-    "art-deco": { label: "Art Deco", color: "#D4AF37" }
-  };
-
   const root = document.documentElement;
-  const switcher = document.querySelector(".theme-switcher");
-  const toggle = document.getElementById("themeToggle");
-  const menu = document.getElementById("themeMenu");
-  const currentLabel = document.querySelector(".theme-current");
-  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const options = {original: ["sonic-art", "#FF603D"], studio: ["studio", "#F5F3EE"], pro: ["pro", "#191B1E"]};
+  const key = "reimflow_design";
+  const themes = Object.keys(options);
+  let liveAccount = null;
+  let committed = getLocal();
+  let saveQueue = Promise.resolve();
 
-  function setTheme(name, persist = true) {
-    if (!themes[name]) name = "sonic-art";
-    root.dataset.theme = themes[name].comic ? "sonic-art" : name;
-    if (themes[name].comic) root.dataset.comicStyle = themes[name].comic;
-    else delete root.dataset.comicStyle;
-    if (persist) localStorage.setItem("reimflow_theme_v3", name);
-    if (currentLabel) currentLabel.textContent = themes[name].label;
-    if (themeMeta) themeMeta.setAttribute("content", themes[name].color);
-    document.querySelectorAll("[data-theme-pick]").forEach((button) => {
-      const active = button.dataset.themePick === name;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", String(active));
-    });
-    document.querySelectorAll("[data-theme-option]").forEach((button) => {
-      const active = button.dataset.themeOption === name;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-checked", String(active));
-    });
-    window.dispatchEvent(new CustomEvent("reimflow:themechange", { detail: { theme: name, comicStyle: themes[name].comic || null } }));
+  function getLocal() {
+    try {
+      const current = localStorage.getItem(key);
+      return themes.includes(current) ? current : "original";
+    } catch { return "original"; }
   }
 
-  const stored = localStorage.getItem("reimflow_theme_v3");
-  setTheme(themes[stored] ? stored : (root.dataset.theme || "sonic-art"), false);
+  function apply(name) {
+    if (!themes.includes(name)) name = "original";
+    root.dataset.design = name;
+    root.dataset.theme = options[name][0];
+    if (name === "original") root.dataset.comicStyle = "pop";
+    else delete root.dataset.comicStyle;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", options[name][1]);
+    window.dispatchEvent(new CustomEvent("reimflow:themechange", {detail:{theme:options[name][0], design:name}}));
+  }
 
-  toggle?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    const open = !switcher.classList.contains("open");
-    switcher.classList.toggle("open", open);
-    toggle.setAttribute("aria-expanded", String(open));
-  });
-
-  document.querySelectorAll("[data-theme-pick]").forEach(button => {
-    button.addEventListener("click", () => setTheme(button.dataset.themePick));
-  });
-
-  menu?.addEventListener("click", (event) => {
-    const option = event.target.closest("[data-theme-option]");
-    if (!option) return;
-    setTheme(option.dataset.themeOption);
-    switcher.classList.remove("open");
-    toggle.setAttribute("aria-expanded", "false");
-  });
-
-  document.addEventListener("click", (event) => {
-    if (switcher && !switcher.contains(event.target)) {
-      switcher.classList.remove("open");
-      toggle?.setAttribute("aria-expanded", "false");
-    }
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      switcher?.classList.remove("open");
-      toggle?.setAttribute("aria-expanded", "false");
-    }
-  });
-
-  // Linear's ambient pointer lighting and card spotlights.
-  window.addEventListener("pointermove", (event) => {
-    if (root.dataset.theme !== "linear") return;
-    root.style.setProperty("--pointer-x", event.clientX + "px");
-    root.style.setProperty("--pointer-y", event.clientY + "px");
-  }, { passive: true });
-
-  document.addEventListener("pointermove", (event) => {
-    if (root.dataset.theme !== "linear") return;
-    const card = event.target.closest(".sticker-card");
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty("--spot-x", (event.clientX - rect.left) + "px");
-    card.style.setProperty("--spot-y", (event.clientY - rect.top) + "px");
-  }, { passive: true });
-
-  // Restrained scroll-linked hero depth. CSS only consumes these values in Linear.
-  let ticking = false;
-  window.addEventListener("scroll", () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      const y = Math.min(window.scrollY, 520);
-      root.style.setProperty("--hero-shift", y + "px");
-      root.style.setProperty("--hero-scale", String(1 - (y / 520) * 0.045));
-      root.style.setProperty("--hero-opacity", String(Math.max(.3, 1 - (y / 520) * .72)));
-      ticking = false;
+  function select(name, persist) {
+    apply(name);
+    if (!persist) return;
+    committed = name;
+    document.querySelectorAll("[data-theme-option]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.themeOption === name));
     });
-  }, { passive: true });
+  }
+
+  document.querySelectorAll("[data-theme-option]").forEach(button => {
+    const name = button.dataset.themeOption;
+    button.addEventListener("pointerenter", () => select(name, false));
+    button.addEventListener("pointerleave", () => select(committed, false));
+    button.addEventListener("focus", () => select(name, false));
+    button.addEventListener("blur", () => select(committed, false));
+    button.addEventListener("click", () => {
+      select(name, true);
+      if (!liveAccount) {
+        try { localStorage.setItem(key, name); } catch {}
+      }
+      if (liveAccount) {
+        const owner = liveAccount;
+        saveQueue = saveQueue.catch(() => {}).then(async () => {
+          if (liveAccount !== owner) return;
+          await window.ReimflowPlatform.request("ec/theme", {theme:name});
+          if (liveAccount === owner) document.querySelector("#themeStatus").textContent = "Design im Konto gespeichert.";
+        }).catch(() => {
+          document.querySelector("#themeStatus").textContent = "Lokal gespeichert. Die Kontoeinstellung konnte nicht synchronisiert werden.";
+        });
+      }
+    });
+  });
+  window.addEventListener("reimflow:account", event => {
+    const {user, theme} = event.detail;
+    if (liveAccount !== (user?.id ?? null)) {
+      liveAccount = user?.id ?? null;
+      select(themes.includes(theme) ? theme : getLocal(), true);
+    }
+  });
+  select(committed, true);
 })();

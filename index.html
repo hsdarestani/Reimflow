@@ -6,11 +6,12 @@
   <meta name="theme-color" content="#FF603D" />
   <script>
     try {
-      const saved = localStorage.getItem("reimflow_theme_v3") || "sonic-art";
-      const variants = {"sonic-art":"pop","comic-graffiti":"graffiti","comic-novel":"novel","comic-clean":"clean"};
-      document.documentElement.dataset.theme = variants[saved] ? "sonic-art" : saved;
-      if (variants[saved]) document.documentElement.dataset.comicStyle = variants[saved];
-    } catch (e) { document.documentElement.dataset.theme = "sonic-art"; document.documentElement.dataset.comicStyle = "pop"; }
+      const saved = localStorage.getItem("reimflow_design");
+      const design = ["studio", "pro"].includes(saved) ? saved : "original";
+      document.documentElement.dataset.design = design;
+      document.documentElement.dataset.theme = design === "original" ? "sonic-art" : design;
+      if (design === "original") document.documentElement.dataset.comicStyle = "pop";
+    } catch { document.documentElement.dataset.theme = "sonic-art"; document.documentElement.dataset.comicStyle = "pop"; }
   </script>
   <meta name="description" content="Reimflow findet Reime nach Klang, Silben und Aussprache. Für Rapper, Producer und die Community." />
   <title>Reimflow · Reime, Beats und Samples</title>
@@ -28,6 +29,7 @@
   <link rel="stylesheet" href="rap-flow.css?v=20261015-wav1" />
   <link rel="stylesheet" href="platform.css?v=20261015-real1" />
   <link rel="stylesheet" href="ux-simple.css?v=20261020-3" />
+  <link rel="stylesheet" href="ecosystem.css?v=1" />
 </head>
 <body>
   <div class="theme-atmosphere" aria-hidden="true"><span class="ambient-one"></span><span class="ambient-two"></span><span class="ambient-three"></span></div>
@@ -42,13 +44,15 @@
     </a>
     <nav class="desktop-nav" aria-label="Hauptnavigation">
       <button class="nav-link active" data-go="home">Start</button>
-      <button class="nav-link" data-go="rhymes">Reime</button>
-      <button class="nav-link" data-go="flow">Flow</button>
+      <button class="nav-link" data-go="studio">Studio</button>
+      <button class="nav-link" data-go="academy">Academy</button>
+      <button class="nav-link" data-go="market">Marktplatz</button>
       <button class="nav-link" data-go="more">Entdecken</button>
     </nav>
     <button class="pill-btn small" data-go="profile" id="accountStatus">Anmelden</button>
   </header>
 
+  <div id="ec-demo-banner" class="ec-demo-banner" hidden></div>
   <main>
     <section class="page active" data-page="home">
       <div class="sonic-hero container">
@@ -325,6 +329,7 @@
           </aside>
         </div>
       </div>
+      <div class="container ec ec-community" id="ec-community"></div>
     </section>
 
     <section class="page" data-page="beats">
@@ -345,67 +350,39 @@
       <div class="container app-shell rf-more-shell">
         <div class="page-title"><div><span class="kicker">Alles an einem Ort</span><h1>Entdecken</h1></div></div>
         <div class="more-grid">
-          <button type="button" class="more-tile" data-go="beats"><span class="more-symbol" aria-hidden="true">♫</span><span><strong>Beats &amp; Samples</strong><small>Musik finden und hochladen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="community"><span class="more-symbol" aria-hidden="true">✦</span><span><strong>Community</strong><small>Reime teilen und prüfen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="profile"><span class="more-symbol" aria-hidden="true">☺</span><span><strong>Mein Profil</strong><small>Favoriten und Beiträge</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="premium"><span class="more-symbol" aria-hidden="true">◇</span><span><strong>Premium</strong><small>In Planung</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="studio"><span class="more-symbol" aria-hidden="true">✎</span><span><strong>Creative Studio</strong><small>Projekte schreiben und aufnehmen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="academy"><span class="more-symbol" aria-hidden="true">▤</span><span><strong>Rap Academy</strong><small>Kurse und Übungen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="market"><span class="more-symbol" aria-hidden="true">♫</span><span><strong>Beat Marketplace</strong><small>Beats hören und lizenzieren</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="challenges"><span class="more-symbol" aria-hidden="true">◎</span><span><strong>Challenges</strong><small>Eigene Parts einreichen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="community"><span class="more-symbol" aria-hidden="true">✦</span><span><strong>Community</strong><small>Reime und Performances</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="hub"><span class="more-symbol" aria-hidden="true">↗</span><span><strong>Creator Hub</strong><small>Fortschritt und Aktivitäten</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="rhymes"><span class="more-symbol" aria-hidden="true">≈</span><span><strong>Reimsuche</strong><small>Wörter und Phrasen nach Klang finden</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="flow"><span class="more-symbol" aria-hidden="true">⚡</span><span><strong>Flow & Rhythmus</strong><small>Timing und Performance trainieren</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="beats"><span class="more-symbol" aria-hidden="true">≋</span><span><strong>Beats & Samples</strong><small>Bestehende Community-Uploads</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="profile"><span class="more-symbol" aria-hidden="true">☺</span><span><strong>Profil</strong><small>Konto und Beiträge</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="settings"><span class="more-symbol" aria-hidden="true">⚙</span><span><strong>Einstellungen</strong><small>Design und Präsentationsmodus</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="more-tile" data-go="premium"><span class="more-symbol" aria-hidden="true">◇</span><span><strong>Premium</strong><small>Mitgliedschaft und Vorteile</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
         </div>
-        <div class="more-settings">
-          <div><h2>Design</h2><p>Wähle den Stil, der zu dir passt.</p>
-            <details class="more-style-shortcuts">
-              <summary>Comic Stile direkt wählen</summary>
-              <div class="more-style-options" role="group" aria-label="Comic Stile">
-                <button type="button" data-theme-pick="sonic-art" aria-pressed="true">Pop</button>
-                <button type="button" data-theme-pick="comic-graffiti" aria-pressed="false">Graffiti</button>
-                <button type="button" data-theme-pick="comic-novel" aria-pressed="false">Roman</button>
-                <button type="button" data-theme-pick="comic-clean" aria-pressed="false">Klar</button>
-              </div>
-            </details>
-          </div>
-          <div class="theme-switcher">
-      <button class="theme-toggle" id="themeToggle" type="button" title="Design wechseln" aria-haspopup="true" aria-expanded="false" aria-controls="themeMenu">
-        <span class="theme-swatch" aria-hidden="true"></span>
-        <span class="theme-current">Pop Comic</span>
-        <span class="theme-caret" aria-hidden="true">⌄</span>
-      </button>
-      <div class="theme-menu" id="themeMenu" role="radiogroup" aria-label="Design auswählen">
-        <div class="theme-menu-title">Design auswählen</div>
-        <button class="theme-option" type="button" role="radio" data-theme-option="sonic-art" aria-checked="true">
-          <span class="theme-preview sonic" aria-hidden="true"></span><span><strong>Pop Comic</strong><small>Pop Art · Kräftig · Laut</small></span><span class="theme-check">✓</span>
-        </button>
-        <button class="theme-option" type="button" role="radio" data-theme-option="comic-graffiti" aria-checked="false">
-          <span class="theme-preview comic-graffiti" aria-hidden="true"></span><span><strong>Street Graffiti</strong><small>Sprühfarbe · Neon · Straße</small></span><span class="theme-check">✓</span>
-        </button>
-        <button class="theme-option" type="button" role="radio" data-theme-option="comic-novel" aria-checked="false">
-          <span class="theme-preview comic-novel" aria-hidden="true"></span><span><strong>Graphic Novel</strong><small>Dunkel · Grafisch · Dramatisch</small></span><span class="theme-check">✓</span>
-        </button>
-        <button class="theme-option" type="button" role="radio" data-theme-option="comic-clean" aria-checked="false">
-          <span class="theme-preview comic-clean" aria-hidden="true"></span><span><strong>Clean Comic</strong><small>Illustrativ · Elegant · Leicht</small></span><span class="theme-check">✓</span>
-        </button>
-        <div class="theme-menu-subtitle">Weitere Designs</div>
-        <button class="theme-option" type="button" role="radio" data-theme-option="playful" aria-checked="false">
-          <span class="theme-preview playful" aria-hidden="true"></span><span><strong>Playful</strong><small>Original · hell & geometrisch</small></span><span class="theme-check">✓</span>
-        </button>
-        <button class="theme-option" type="button" role="radio" data-theme-option="linear" aria-checked="false">
-          <span class="theme-preview linear" aria-hidden="true"></span><span><strong>Linear / Modern</strong><small>Cineastisch · Indigo · Glas</small></span><span class="theme-check">✓</span>
-        </button>
-        <button class="theme-option" type="button" role="radio" data-theme-option="minimal-dark" aria-checked="false">
-          <span class="theme-preview minimal" aria-hidden="true"></span><span><strong>Minimalist Dark</strong><small>Schiefer · Bernstein · Ruhig</small></span><span class="theme-check">✓</span>
-        </button>
-        <button class="theme-option" type="button" role="radio" data-theme-option="vaporwave" aria-checked="false">
-          <span class="theme-preview vapor" aria-hidden="true"></span><span><strong>Vaporwave</strong><small>Neon · Retro · Leuchtend</small></span><span class="theme-check">✓</span>
-        </button>
-        <button class="theme-option" type="button" role="radio" data-theme-option="art-deco" aria-checked="false">
-          <span class="theme-preview deco" aria-hidden="true"></span><span><strong>Art Deco</strong><small>Schwarz · Gold · Elegant</small></span><span class="theme-check">✓</span>
-        </button>
       </div>
-    </div>
+    </section>
+
+    <section class="page" data-page="settings">
+      <div class="container app-shell ec">
+        <header class="ec-heading"><h1>Einstellungen</h1></header>
+        <h2>Design</h2>
+        <div class="ec-themes" role="group" aria-label="Design auswählen">
+          <button type="button" data-theme-option="original" aria-pressed="true"><span class="ec-swatch ec-swatch-original" aria-hidden="true"><i></i><b>Aa</b><em></em><em></em></span><strong>Original</strong><small>Reimflow Pop Comic</small></button>
+          <button type="button" data-theme-option="studio" aria-pressed="false"><span class="ec-swatch ec-swatch-studio" aria-hidden="true"><i></i><b>Aa</b><em></em><em></em></span><strong>Minimal Studio</strong><small>Hell und editorial</small></button>
+          <button type="button" data-theme-option="pro" aria-pressed="false"><span class="ec-swatch ec-swatch-pro" aria-hidden="true"><i></i><b>Aa</b><em></em><em></em></span><strong>Minimal Pro</strong><small>Dunkel und kompakt</small></button>
         </div>
+        <p id="themeStatus" role="status"></p>
+        <div id="ec-demo-settings"></div>
       </div>
     </section>
 
     <section class="page" data-page="profile">
       <div class="container app-shell" data-art-label="05 / PROFIL">
+        <div class="ec-profile-links"><button class="secondary-btn" data-go="hub">Creator Hub</button><button class="secondary-btn" data-go="settings">Einstellungen</button></div>
         <div class="profile-hero sticker-card">
           <div class="profile-avatar">RF</div>
           <div class="profile-copy"><span class="status-pill violet-bg">Gast</span><h1>Dein Reimflow Profil</h1><p>Melde dich an und gestalte dein Profil.</p></div>
@@ -469,12 +446,19 @@
         <p class="prototype-note">Preis und Leistungsumfang sind in dieser Testversion Platzhalter und können nach Feedback angepasst werden.</p>
       </div>
     </section>
+    <section class="page" data-page="studio"><div class="container app-shell ec" id="ec-studio"></div></section>
+    <section class="page" data-page="academy"><div class="container app-shell ec" id="ec-academy"></div></section>
+    <section class="page" data-page="market"><div class="container app-shell ec" id="ec-market"></div></section>
+    <section class="page" data-page="challenges"><div class="container app-shell ec" id="ec-challenges"></div></section>
+    <section class="page" data-page="hub"><div class="container app-shell ec" id="ec-hub"></div></section>
+    <section class="page" data-page="admin-ecosystem"><div class="container app-shell ec" id="ec-admin-ecosystem"></div></section>
   </main>
+  <dialog class="ec-dialog" id="ec-dialog"></dialog>
 
   <nav class="mobile-nav" aria-label="Mobile Navigation">
     <button class="active" data-go="home"><span aria-hidden="true">⌂</span>Start</button>
-    <button data-go="rhymes"><span aria-hidden="true">◎</span>Reime</button>
-    <button data-go="flow"><span aria-hidden="true">⚡</span>Flow</button>
+    <button data-go="studio"><span aria-hidden="true">✎</span>Studio</button>
+    <button data-go="academy"><span aria-hidden="true">▤</span>Academy</button>
     <button data-go="more"><span aria-hidden="true">☰</span>Entdecken</button>
   </nav>
 
@@ -561,7 +545,7 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="theme-engine.js?v=20261014-styles4"></script>
+  <script src="theme-engine.js?v=20261203-ec1"></script>
   <script src="sonic-atelier.js?v=20261005d"></script>
   <script src="rhyme-fallback.js?v=20261019-de1"></script>
   <script src="rhyme-previews.js?v=20261112-near1"></script>
@@ -571,5 +555,6 @@
   <script src="flow-challenge.js?v=20261014-de1"></script>
   <script src="rap-audio.js?v=20261015-wav1"></script>
   <script src="rap-flow.js?v=20261015-wav1"></script>
+  <script src="ecosystem.js?v=1"></script>
 </body>
 </html>

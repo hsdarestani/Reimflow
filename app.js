@@ -73,9 +73,10 @@ function go(page){
   window.ReimflowRapFlow?.onPageChange(page);
   $$(".page").forEach(p=>p.classList.toggle("active",p.dataset.page===page));
   $$("[data-go]").forEach(b=>b.classList.toggle("active",b.dataset.go===page));
-  const primaryPage=["home","rhymes","flow"].includes(page)?page:"more";
+  const primaryPage=["home","studio","academy","market"].includes(page)?page:"more";
   $$(".desktop-nav [data-go], .mobile-nav [data-go]").forEach(b=>{
-    const active=b.dataset.go===primaryPage;
+    const available=b.closest("nav").querySelector('[data-go="'+primaryPage+'"]');
+    const active=b.dataset.go===(available?primaryPage:"more");
     b.classList.toggle("active",active);
     if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
   });
@@ -84,8 +85,12 @@ function go(page){
   if(page==="beats")renderBeats();
   if(page==="profile")renderProfile();
   if(page==="rhymes"&&!state.currentQuery)renderRhymes();
+  window.dispatchEvent(new CustomEvent("reimflow:page", {detail:page}));
 }
-$$("[data-go]").forEach(btn=>btn.addEventListener("click",e=>{e.preventDefault();go(btn.dataset.go)}));
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-go]");
+  if (button) { event.preventDefault(); go(button.dataset.go); }
+});
 
 async function checkEngine(){
   try{

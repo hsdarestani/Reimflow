@@ -6,7 +6,7 @@ let browser;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 try{
   await delay(550);
-  browser=await chromium.launch({headless:true,args:[
+  browser=await chromium.launch({headless:true,executablePath:process.env.REIMFLOW_CHROMIUM||undefined,args:[
     "--no-sandbox","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream"
   ]});
   const context=await browser.newContext({viewport:{width:390,height:844},
@@ -14,7 +14,8 @@ try{
   const page=await context.newPage(),errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto("/",{waitUntil:"domcontentloaded"});
-  await page.locator(".mobile-nav [data-go='flow']").click();
+  await page.locator(".mobile-nav [data-go='more']").click();
+  await page.locator(".more-tile[data-go='flow']").click();
   await page.locator("#flowShowRap").click();
   await page.locator("#rapConsent").check();
   await page.locator("#rapBpm").selectOption("140");

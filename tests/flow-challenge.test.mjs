@@ -42,7 +42,8 @@ const game=readFileSync(path("flow-challenge.js"),"utf8");
 const css=readFileSync(path("flow-challenge.css"),"utf8");
 const app=readFileSync(path("app.js"),"utf8");
 assert.ok(html.includes('data-page="flow"'),"missing game page");
-assert.equal((html.match(/data-go="flow"/g)||[]).length,3,"desktop, mobile and homepage CTA required");
+assert.match(html,/class="shortcut-tile" data-go="flow"/,"homepage flow shortcut missing");
+assert.match(html,/class="more-tile" data-go="flow"/,"flow is missing from Discover on desktop and mobile");
 assert.equal((html.match(/class="flow-beat" data-index=/g)||[]).length,16);
 for(const [id,part] of [["flowStart","start"],["flowTap","inputHit"],["flowShare","share"],["flowStop","stop"],["flowBpm","selectedBpm"]]){
  assert.ok(html.includes('id="'+id+'"'),"missing UI "+id);

@@ -9,7 +9,8 @@ const files=[
  "flow-challenge.css","rap-flow.css","platform.css","ux-simple.css",
  "theme-engine.js","sonic-atelier.js","rhyme-fallback.js",
  "rhyme-previews.js","app.js","platform.js",
- "flow-scoring.js","flow-challenge.js","rap-audio.js","rap-flow.js"
+ "flow-scoring.js","flow-challenge.js","rap-audio.js","rap-flow.js",
+ "ecosystem.css","ecosystem.js"
 ];
 await rm("www",{recursive:true,force:true});
 await mkdir("www",{recursive:true});

@@ -13,6 +13,7 @@ import smtplib
 import sqlite3
 from email.message import EmailMessage
 import threading
+import sys
 import time
 from contextlib import contextmanager
 from email.parser import BytesParser
@@ -21,6 +22,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import urlparse
 import style_intelligence
+import ecosystem
 
 DATABASE = os.getenv("REIMFLOW_DB", "/var/lib/reimflow/reimflow.sqlite3")
 MEDIA_DIR = Path(os.getenv("REIMFLOW_MEDIA_DIR", str(Path(DATABASE).parent / "media")))
@@ -148,6 +150,7 @@ def initialize():
         columns=[r["name"] for r in c.execute("PRAGMA table_info(rf_users)")]
         if "email_verified" not in columns:
             c.execute("ALTER TABLE rf_users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
+        ecosystem.initialize(c)
     style_intelligence.connect(DATABASE).close()
 
 
@@ -228,12 +231,12 @@ def require_user(h):
     return user
 
 
-def read_json(h):
+def read_json(h, cap=32768):
     try:
         length = int(h.headers.get("Content-Length", "0"))
     except ValueError:
         raise ValueError("Ungültige Daten.")
-    if length < 2 or length > 32768:
+    if length < 2 or length > cap:
         raise ValueError("Ungültige Eingabegröße.")
     data = json.loads(h.rfile.read(length).decode("utf8"))
     if not isinstance(data, dict):
@@ -266,6 +269,7 @@ def bootstrap(h):
     user = current_user(h)
     with connection() as c:
         uid = user["id"] if user else -1
+        preference = c.execute("SELECT theme FROM rf_ec_preferences WHERE user_id=?", (uid,)).fetchone()
         feed = [dict(row) for row in c.execute("""
           SELECT s.id,s.source,s.target,s.category,s.syllables,s.pronunciation,
                  s.status,s.created_at,u.username,u.display_name,u.id AS author_id
@@ -315,6 +319,7 @@ def bootstrap(h):
                    WHERE s.status='pending' ORDER BY s.created_at LIMIT 60""")]
     respond(h, 200, {"ok": True, "user": view_user(user), "feed": feed,
                      "queue": queue, "beats": beats, "leaders": leaders,
+                     "theme": preference[0] if preference else None,
                      "favorites": favorites, "scores": scores, "mine": mine,
                      "blocked":blocked, "reports":reports, "pending_beats":pending_beats,
                      "members":members, "total_accepted":total_accepted,
@@ -404,6 +409,11 @@ def read_audio(h):
             fields[name] = raw.decode("utf8", errors="replace").strip()
     if not sound or len(sound) > MAX_AUDIO:
         raise ValueError("Audio maximal 12 MB.")
+    mime, suffix = audio_type(sound)
+    return fields, sound, mime, suffix
+
+
+def audio_type(sound):
     if sound.startswith(b"ID3") or sound[:1] == b"\xff" and sound[1:2] in (b"\xfb", b"\xf3", b"\xf2"):
         mime, suffix = "audio/mpeg", ".mp3"
     elif sound[:4] == b"RIFF" and sound[8:12] == b"WAVE":
@@ -416,7 +426,7 @@ def read_audio(h):
         mime, suffix = "audio/mp4", ".m4a"
     else:
         raise ValueError("Erlaubte Formate: MP3, WAV, OGG, FLAC, M4A.")
-    return fields, sound, mime, suffix
+    return mime, suffix
 
 
 def send_audio(h, beat_id):
@@ -429,50 +439,57 @@ def send_audio(h, beat_id):
         respond(h, 404, {"error": "NOT_FOUND"})
         return
     file = MEDIA_DIR / beat["stored_name"]
-    if not file.is_file():
+    try:
+        stream = file.open("rb")
+    except FileNotFoundError:
         respond(h, 404, {"error": "MISSING_AUDIO"})
         return
-    size = file.stat().st_size
+    attachment = None
+    if "download=1" in urlparse(h.path).query.split("&"):
+        attachment = "reimflow-beat-" + str(beat_id) + file.suffix
+    with stream:
+        stream_media(h, stream, os.fstat(stream.fileno()).st_size, beat["mime"], attachment)
+
+
+def stream_media(h, stream, size, mime, attachment=None):
     start, end = 0, size - 1
     range_header = h.headers.get("Range", "")
     if range_header:
-        match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header)
-        if not match or not match.group(1):
+        match = re.fullmatch(r"bytes=(\d{0,14})-(\d{0,14})", range_header)
+        if match and (match.group(1) or match.group(2)):
+            if match.group(1):
+                start = int(match.group(1))
+                if match.group(2):
+                    end = min(int(match.group(2)), end)
+            else:
+                start = max(0, size - int(match.group(2)))
+        if not match or not (match.group(1) or match.group(2)) or start > end:
             h.send_response(416)
             h.send_header("Content-Range", "bytes */" + str(size))
             h.send_header("Content-Length", "0")
-            h.end_headers()
-            return
-        start = int(match.group(1))
-        end = min(int(match.group(2)), end) if match.group(2) else end
-        if start > end or start >= size:
-            h.send_response(416)
-            h.send_header("Content-Range", "bytes */" + str(size))
-            h.send_header("Content-Length", "0")
+            h.send_header("Cache-Control", "private, no-store")
             h.end_headers()
             return
     h.send_response(206 if range_header else 200)
-    h.send_header("Content-Type", beat["mime"])
+    h.send_header("Content-Type", mime)
     h.send_header("Content-Length", str(end - start + 1))
     h.send_header("Accept-Ranges", "bytes")
-    h.send_header("Cache-Control", "public, max-age=3600")
-    if "download=1" in urlparse(h.path).query.split("&"):
-        suffix=Path(beat["stored_name"]).suffix
-        h.send_header("Content-Disposition", 'attachment; filename="reimflow-beat-'+str(beat_id)+suffix+'"')
+    h.send_header("Cache-Control", "private, no-store")
+    if attachment:
+        h.send_header("Content-Disposition", 'attachment; filename="' + attachment + '"')
     h.send_header("X-Content-Type-Options", "nosniff")
     if range_header:
         h.send_header("Content-Range", f"bytes {start}-{end}/{size}")
     h.end_headers()
     try:
-        with file.open("rb") as f:
-            f.seek(start)
-            remaining = end - start + 1
-            while remaining > 0:
-                chunk = f.read(min(65536, remaining))
-                if not chunk:
-                    break
-                h.wfile.write(chunk)
-                remaining -= len(chunk)
+        stream.seek(start)
+        remaining = end - start + 1
+        while remaining:
+            chunk = stream.read(min(65536, remaining))
+            if not chunk:
+                break
+            h.wfile.write(chunk)
+            remaining -= len(chunk)
     except (BrokenPipeError, ConnectionResetError):
         pass
 
@@ -481,8 +498,11 @@ def handle(h):
     path = urlparse(h.path).path
     if not path.startswith("/api/platform/"):
         return False
+    is_ecosystem = path.startswith("/api/platform/ec/")
     if h.command == "GET":
-        if path == "/api/platform/bootstrap":
+        if is_ecosystem:
+            ecosystem.handle(h, sys.modules[__name__], path)
+        elif path == "/api/platform/bootstrap":
             bootstrap(h)
         elif path == "/api/platform/export":
             user = require_user(h)
@@ -493,6 +513,11 @@ def handle(h):
                     personal["beats"]=[dict(row) for row in c.execute("SELECT id,title,kind,bpm,license,created_at FROM rf_beats WHERE user_id=?", (user["id"],))]
                     personal["favorites"]=[row["word"] for row in c.execute("SELECT word FROM rf_favorites WHERE user_id=?", (user["id"],))]
                     personal["scores"]=[dict(row) for row in c.execute("SELECT bpm,mode,best FROM rf_scores WHERE user_id=?", (user["id"],))]
+                    personal["ecosystem"] = {
+                        "projects": [dict(row) for row in c.execute("SELECT id,title,verse,hook,bpm,beat_id,updated FROM rf_ec_projects WHERE scope=0 AND owner=?", (user["id"],))],
+                        "notes": [dict(row) for row in c.execute("SELECT word,note FROM rf_ec_notes WHERE scope=0 AND owner=?", (user["id"],))],
+                        "progress": [row[0] for row in c.execute("SELECT lesson_id FROM rf_ec_progress WHERE scope=0 AND owner=?", (user["id"],))],
+                    }
                     personal["rhyme_feedback"]=[dict(row) for row in c.execute("SELECT query_hash,word,vote,updated_at FROM rf_rhyme_feedback WHERE user_id=?", (user["id"],))]
                 respond(h,200,{"ok":True,"export":personal})
         elif re.fullmatch(r"/api/platform/media/\d+", path):
@@ -520,6 +545,9 @@ def handle(h):
         respond(h, 429, {"error": "RATE_LIMIT"})
         return True
     try:
+        if is_ecosystem:
+            ecosystem.handle(h, sys.modules[__name__], path)
+            return True
         if kind == "register":
             if not request_allowed(h, "register", 5, 3600):
                 respond(h, 429, {"error": "TOO_MANY_SIGNUPS"})
@@ -660,7 +688,10 @@ def handle(h):
                     respond(h, 403, {"error": "WRONG_PASSWORD"})
                     return True
                 files = [r[0] for r in c.execute("SELECT stored_name FROM rf_beats WHERE user_id=?", (uid,))]
+                ecosystem_files = ecosystem.remove_user(c, uid)
                 c.execute("DELETE FROM rf_users WHERE id=?", (uid,))
+            for name in ecosystem_files:
+                ecosystem.media_path(sys.modules[__name__], name).unlink(missing_ok=True)
             for name in files:
                 (MEDIA_DIR / name).unlink(missing_ok=True)
             respond(h, 200, {"ok": True}, cookie_header("", 0))

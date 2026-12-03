@@ -6,7 +6,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 let browser;
 try{
   await delay(500);
-  browser=await chromium.launch({headless:true,args:[
+  browser=await chromium.launch({headless:true,executablePath:process.env.REIMFLOW_CHROMIUM||undefined,args:[
     "--no-sandbox","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream"
   ]});
   for(const viewport of [{width:1280,height:820},{width:390,height:844}]){
@@ -16,7 +16,8 @@ try{
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto("/",{waitUntil:"domcontentloaded"});
     await page.waitForTimeout(600);
-    const nav=viewport.width<500?".mobile-nav [data-go='flow']":".desktop-nav [data-go='flow']";
+    await page.locator(viewport.width<500?".mobile-nav [data-go='more']":".desktop-nav [data-go='more']").click();
+    const nav=".more-tile[data-go='flow']";
     await page.locator(nav).click();
     assert.equal(await page.locator(".page.active").getAttribute("data-page"),"flow");
     await page.locator("#flowShowRap").click();
