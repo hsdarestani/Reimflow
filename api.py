@@ -18,7 +18,7 @@ QUALITY_MODEL=os.getenv("RHYME_REVIEW_MODEL","gpt-5.6-terra").strip()
 RHYME_REASONING_EFFORT=os.getenv("REIMFLOW_RHYME_EFFORT","low").strip()
 RHYME_SERVICE_TIER=os.getenv("REIMFLOW_RHYME_SERVICE_TIER","default").strip().lower()
 if RHYME_SERVICE_TIER not in ("default","fast"): RHYME_SERVICE_TIER="default"
-RHYME_PIPELINE_REVISION="2026-11-25-generalized-phonetics-v4.1-coverage-v2"
+RHYME_PIPELINE_REVISION="2026-12-03-generalized-phonetics-v4.2-coverage-fallback"
 if RHYME_REASONING_EFFORT not in {"low","medium","high"}: RHYME_REASONING_EFFORT="low"
 DB_PATH=os.getenv("REIMFLOW_DB","/var/lib/reimflow/reimflow.sqlite3")
 _rhyme_jobs=rhyme_jobs.Manager(max_jobs=12,max_workers=3,ttl=900)
@@ -499,6 +499,16 @@ class Handler(BaseHTTPRequestHandler):
             if hybrid and known_ipa and pron_source not in ("inferred","variant"):
                 local_phrases+=rhyme_lexicon.constructed_phrases(query,known_ipa,local_rows)
             if local_phrases:local_rows=merge_candidates(local_rows,local_phrases)
+            # Always try genuine dictionary-backed sound approximations before
+            # spending multiple model calls on an otherwise empty search.
+            if hybrid and not local_rows and variants:
+                fallback=rhyme_lexicon.fallback_rhymes(query,variants)
+                if fallback:
+                    result=local_result(query,known_ipa,fallback,context_revision)
+                    result["quality_method"]="dictionary_sound_approximation"
+                    result["analysis"]["note"]+=" Keine strengen Reime gefunden; freie Assonanzen oder Reime mit verschobener Betonung. Nur als Rap-Klangideen verwenden."
+                    result["approximation_only"]=True
+                    cache_put(key,result); self.send_json(200,result); return
             preview=local_result(query,known_ipa or anchor_ipa,local_rows,context_revision) if local_rows else None
             if preview and recovery_ipas:
                 preview["analysis"]["note"]+=" Deutsche Aussprachehypothese: /"+recovery_ipas[0]+"/; nur gekennzeichnete Annäherungen."
