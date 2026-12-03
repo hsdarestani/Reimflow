@@ -112,6 +112,23 @@ class AsyncRhymeTests(unittest.TestCase):
         self.assertEqual(manager.get(second)[0],200)
         manager.pool.shutdown(wait=True)
 
+    def test_empty_job_can_retry_and_old_pollers_finish(self):
+        manager=rhyme_jobs.Manager(max_jobs=2,max_workers=1)
+        try:
+            first=manager.submit("empty-retry",lambda _:{"ok":True,"rhymes":[]})
+            for _ in range(80):
+                if manager.get(first)[0]==200:break
+                time.sleep(.025)
+            self.assertEqual(manager.get(first)[1]["rhymes"],[])
+            second=manager.submit("empty-retry",lambda _:{"ok":True,"rhymes":[{"word":"Pracht"}]})
+            self.assertNotEqual(first,second)
+            self.assertEqual(manager.get(first)[1]["rhymes"],[])
+            for _ in range(80):
+                if manager.get(second)[0]==200:break
+                time.sleep(.025)
+            self.assertEqual(manager.get(second)[1]["rhymes"][0]["word"],"Pracht")
+        finally:manager.pool.shutdown(wait=True)
+
     def test_jobs_cannot_be_enumerated(self):
         self.assertEqual(self.request("/api/rhymes/jobs/invalid")[0],404)
 
