@@ -142,6 +142,9 @@ def seed_curriculum(c, scope):
                             (scope, title, level, desc, "exclusive" if title.startswith("Masterclass") else "free")).lastrowid
             c.executemany("INSERT INTO rf_ec_lessons (course_id,title,content,exercise) VALUES(?,?,?,?)",
                           [(cid, *lesson) for lesson in lessons])
+    c.execute("""INSERT OR IGNORE INTO rf_ec_course_editorial
+                 SELECT id,'Reimflow Redaktion','','','','' FROM rf_ec_courses
+                 WHERE scope=? AND title=? AND description=?""", (scope,COURSES[-1][0],COURSES[-1][2]))
     c.execute("INSERT OR IGNORE INTO rf_ec_settings VALUES(?,15,?,0)",
               (scope, "Exklusive Masterclasses, kuratierte Beats und Feedback von der Redaktion."))
 

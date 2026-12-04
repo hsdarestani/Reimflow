@@ -233,14 +233,15 @@
       jump("Zur Lektion","ec-current-lesson",true):data.user?btn("Einschreiben","enroll",course.id,true):
       btn("Konto erstellen","register","",true)+btn("Anmelden","auth");
     const lessonTitle = course.enrolled?"Deine Lektion":"Lektionsvorschau";
+    const outcomes = course.outcomes || course.lessons.map(item=>item.exercise).filter(Boolean).join("\n");
     return '<div class="ec-subnav">'+btn("← Alle Kurse","course",0)+'</div>'+
       '<header class="ec-course-intro"><div><span class="ec-kicker">'+esc(levels[course.level])+' · '+course.lessons.length+
       ' Lektionen · '+esc(course.access==="free"?"Kostenlos":access[course.access])+'</span><h1 tabindex="-1">'+esc(course.title)+'</h1><p>'+
       esc(course.description)+'</p><div class="ec-actions">'+actions+
       (course.trailer_url?btn("Trailer ansehen","trailer",course.id):"")+
       (course.instructor_name?btn(course.instructor_name,"instructor",course.id):"")+'</div></div>'+courseVisual(course)+'</header>'+
-      (course.outcomes?'<section class="ec-editorial-section">'+sectionHeading("Das lernst du")+
-        '<ul class="ec-outcomes">'+course.outcomes.split("\n").filter(value=>value.trim()).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></section>':"")+
+      (outcomes?'<section class="ec-editorial-section">'+sectionHeading("Das lernst du")+
+        '<ul class="ec-outcomes">'+outcomes.split("\n").filter(value=>value.trim()).map(value=>'<li>'+esc(value)+'</li>').join("")+'</ul></section>':"")+
       '<div class="ec-workspace ec-learning"><aside class="ec-panel ec-list"><h2>Lehrplan</h2>'+
       (course.enrolled?'<div class="ec-progress">'+courseProgress(course)+'</div>':'')+
       list(course.lessons,l=>btn((l.completed?"✓ ":"")+l.title,"lesson",l.id,l.id===lesson?.id),"Lektionen folgen.")+'</aside>'+
@@ -690,6 +691,12 @@
     const actions = (own?.role==="admin"?nav("Verwaltung","admin-ecosystem"):"")+nav("Einstellungen","settings");
     const courses = data.courses.filter(course=>course.enrolled);
     const work=data.work.filter(entry=>entry.owner===own?.id);
+    const achievements = [
+      data.completed>0 && "Erste Lektion",
+      data.completed>=4 && "Vier Lektionen",
+      data.projects.length>0 && "Erste Session",
+      work.some(entry=>entry.status==="featured") && "Featured Talent"
+    ].filter(Boolean);
     const projects='<section class="ec-dashboard-section">'+sectionHeading("Deine Projekte")+
       list(data.projects,p=>'<div class="ec-row"><strong>'+esc(p.title)+'</strong><span>'+p.bpm+' BPM</span></div>',"Noch keine Projekte.")+
       '<div class="ec-actions">'+nav("Studio öffnen","studio")+'</div></section>';
@@ -697,7 +704,9 @@
       (courses.length?courses.map(course=>'<div class="ec-row"><div><strong>'+esc(course.title)+'</strong>'+
         '<div class="ec-progress">'+courseProgress(course)+'</div></div></div>').join(""):
         '<p class="ec-muted">Hier findest du deine eingeschriebenen Kurse.</p>')+
-      '<p><small>'+data.xp+' XP · Level '+data.level+'</small></p><div class="ec-actions">'+nav("Meine Academy","academy")+'</div></section>';
+      '<p><small>'+data.xp+' XP · Level '+data.level+'</small></p>'+
+      (achievements.length?'<p>'+esc(achievements.join(" · "))+'</p>':"")+
+      '<div class="ec-actions">'+nav("Meine Academy","academy")+'</div></section>';
     const activity='<section class="ec-dashboard-section">'+sectionHeading("Deine Performances")+
       list(work,item=>'<div class="ec-row"><strong>'+esc(item.title)+'</strong>'+stateTag(item.status)+'</div>',"Noch keine Einreichungen.")+
       '<div class="ec-actions">'+nav("Challenges ansehen","challenges")+'</div></section>';
