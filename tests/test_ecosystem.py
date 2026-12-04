@@ -94,6 +94,33 @@ class EcosystemTests(unittest.TestCase):
         self.request("ec/project-delete",{"id":pid},alice)
         self.assertEqual(self.data(alice)["projects"],[])
 
+    def test_academy_media_visibility(self):
+        admin = self.demo("admin")
+        fan = self.demo("fan",admin)
+        other = self.demo("fan")
+        original = next(item for item in self.data(fan)["courses"] if not item["enrolled"] and not item["locked"])
+        self.request("ec/admin-course", {
+            "id":original["id"], "title":original["title"], "level":original["level"],
+            "description":original["description"], "access":original["access"],
+            "instructor_name":"Redaktion", "outcomes":"Reimtechnik üben",
+            "trailer_url":"https://media.example.invalid/trailer.mp4"
+        },admin)
+        lesson = original["lessons"][0]
+        recording = "https://media.example.invalid/private/lesson"
+        edit = {"id":lesson["id"],"course_id":original["id"],"title":lesson["title"],
+                "content":lesson["content"],"exercise":lesson["exercise"]}
+        self.request("ec/admin-lesson",{**edit,"recording_url":"javascript:alert(1)"},admin,400)
+        self.request("ec/admin-lesson",{**edit,"recording_url":recording},admin)
+        def course(cookie):
+            return next(item for item in self.data(cookie)["courses"] if item["id"]==original["id"])
+        self.assertEqual(course(fan)["instructor_name"],"Redaktion")
+        self.assertTrue(course(fan)["trailer_url"].endswith("/trailer.mp4"))
+        self.assertIsNone(course(fan)["lessons"][0]["recording_url"])
+        self.assertEqual(course(admin)["lessons"][0]["recording_url"],recording)
+        self.assertFalse(any(item["id"]==original["id"] for item in self.data(other)["courses"]))
+        self.request("ec/enroll",{"course_id":original["id"]},fan)
+        self.assertEqual(course(fan)["lessons"][0]["recording_url"],recording)
+
     def test_sandbox_license_and_upload_isolation(self):
         fan = self.demo("fan")
         producer = self.demo("producer",fan)
