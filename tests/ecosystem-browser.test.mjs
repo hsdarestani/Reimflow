@@ -118,12 +118,26 @@ try {
     const preview=await page.request.get(new URL(await player.getAttribute("src"),base).href,{headers:{Range:"bytes=0-43"}});
     assert.equal(preview.status(),206);
     assert.equal((await preview.body()).subarray(0,4).toString(),"RIFF");
-    await open(page,"academy");
-    assert.equal(await player.evaluate(audio=>audio.paused),false);
-    await open(page,"market");
-    assert.equal(await player.evaluate(audio=>audio.paused),false);
-    await page.locator('#ec-market [data-ec="play-preview"][aria-pressed="true"]').first().click();
-    assert.equal(await player.evaluate(audio=>audio.paused),true);
+    const previewSource=await player.getAttribute("src");
+    for (const route of ["academy","market"]) {
+      await open(page,route);
+      const state=await player.evaluate(audio=>({
+        source:audio.getAttribute("src"), time:audio.currentTime, playing:!audio.paused || audio.ended
+      }));
+      assert.equal(state.source,previewSource,"Preview source changed during navigation");
+      assert.ok(state.time>0 && state.playing,"Navigation interrupted the preview");
+    }
+    // Keep the five-second demo clip away from its natural end while testing manual pause.
+    await player.evaluate(async audio=>{
+      audio.currentTime=0;
+      if (audio.paused) await audio.play();
+    });
+    const pause=beat.locator('[data-ec="play-preview"][aria-pressed="true"]');
+    await pause.click();
+    await page.waitForFunction(()=>{
+      const audio=document.querySelector("#ec-player audio");
+      return audio.paused && !audio.ended;
+    });
     if (width<500) {
       const dock=await page.locator(".mobile-nav").boundingBox();
       const playerBox=await page.locator("#ec-player").boundingBox();
