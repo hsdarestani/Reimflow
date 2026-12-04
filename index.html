@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="rap-flow.css?v=20261015-wav1" />
   <link rel="stylesheet" href="platform.css?v=20261015-real1" />
   <link rel="stylesheet" href="ux-simple.css?v=20261020-3" />
-  <link rel="stylesheet" href="ecosystem.css?v=2" />
+  <link rel="stylesheet" href="ecosystem.css?v=3" />
 </head>
 <body>
   <div class="theme-atmosphere" aria-hidden="true"><span class="ambient-one"></span><span class="ambient-two"></span><span class="ambient-three"></span></div>
@@ -94,8 +94,8 @@
 
       <div class="home-shortcuts container" aria-label="Weitere Möglichkeiten">
         <button type="button" class="shortcut-tile" data-go="flow"><span class="shortcut-icon" aria-hidden="true">↗</span><strong>Flow üben</strong><small>Rhythmus trainieren</small></button>
-        <button type="button" class="shortcut-tile" data-go="beats"><span class="shortcut-icon" aria-hidden="true">♫</span><strong>Beats entdecken</strong><small>Beats und Samples hören</small></button>
-        <button type="button" class="shortcut-tile" data-go="community"><span class="shortcut-icon" aria-hidden="true">✦</span><strong>Reime teilen</strong><small>Mit der Community</small></button>
+        <button type="button" class="shortcut-tile" data-go="market"><span class="shortcut-icon" aria-hidden="true">♫</span><strong>Beats entdecken</strong><small>Produktionen hören und merken</small></button>
+        <button type="button" class="shortcut-tile" data-go="academy"><span class="shortcut-icon" aria-hidden="true">↗</span><strong>Rap Academy</strong><small>Kurse und Live-Workshops</small></button>
       </div>
     </section>
 
@@ -348,20 +348,33 @@
     <section class="page" data-page="more">
       <div class="container app-shell rf-more-shell">
         <div class="page-title"><div><span class="kicker">Alles an einem Ort</span><h1>Entdecken</h1></div></div>
-        <div class="more-grid">
-          <button type="button" class="more-tile" data-go="studio"><span class="more-symbol" aria-hidden="true">✎</span><span><strong>Creative Studio</strong><small>Projekte schreiben und aufnehmen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="academy"><span class="more-symbol" aria-hidden="true">▤</span><span><strong>Rap Academy</strong><small>Kurse und Übungen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="market"><span class="more-symbol" aria-hidden="true">♫</span><span><strong>Beat Marketplace</strong><small>Beats hören und lizenzieren</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="challenges"><span class="more-symbol" aria-hidden="true">◎</span><span><strong>Challenges</strong><small>Eigene Parts einreichen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="community"><span class="more-symbol" aria-hidden="true">✦</span><span><strong>Community</strong><small>Reime und Performances</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="hub"><span class="more-symbol" aria-hidden="true">↗</span><span><strong>Creator Hub</strong><small>Fortschritt und Aktivitäten</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="rhymes"><span class="more-symbol" aria-hidden="true">≈</span><span><strong>Reimsuche</strong><small>Wörter und Phrasen nach Klang finden</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="flow"><span class="more-symbol" aria-hidden="true">⚡</span><span><strong>Flow & Rhythmus</strong><small>Timing und Performance trainieren</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="beats"><span class="more-symbol" aria-hidden="true">≋</span><span><strong>Beats & Samples</strong><small>Bestehende Community-Uploads</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="profile"><span class="more-symbol" aria-hidden="true">☺</span><span><strong>Profil</strong><small>Konto und Beiträge</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="settings"><span class="more-symbol" aria-hidden="true">⚙</span><span><strong>Einstellungen</strong><small>Design und Präsentationsmodus</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-          <button type="button" class="more-tile" data-go="premium"><span class="more-symbol" aria-hidden="true">◇</span><span><strong>Premium</strong><small>Mitgliedschaft und Vorteile</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
-        </div>
+        <section class="ec-discover-group">
+          <h2>Musik machen</h2>
+          <div class="more-grid">
+            <button type="button" class="more-tile" data-go="studio"><span class="more-symbol" aria-hidden="true">✎</span><span><strong>Creative Studio</strong><small>Projekte schreiben und aufnehmen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="rhymes"><span class="more-symbol" aria-hidden="true">≈</span><span><strong>Reimsuche</strong><small>Wörter und Phrasen nach Klang finden</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="flow"><span class="more-symbol" aria-hidden="true">⚡</span><span><strong>Flow & Rhythmus</strong><small>Timing und Performance trainieren</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="challenges"><span class="more-symbol" aria-hidden="true">◎</span><span><strong>Challenges</strong><small>Eigene Parts einreichen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          </div>
+        </section>
+        <section class="ec-discover-group">
+          <h2>Lernen & hören</h2>
+          <div class="more-grid">
+            <button type="button" class="more-tile" data-go="academy"><span class="more-symbol" aria-hidden="true">▤</span><span><strong>Rap Academy</strong><small>Kurse und Übungen</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="market"><span class="more-symbol" aria-hidden="true">♫</span><span><strong>Beat Marketplace</strong><small>Beats hören und lizenzieren</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="beats"><span class="more-symbol" aria-hidden="true">≋</span><span><strong>Beats & Samples</strong><small>Bestehende Community-Uploads</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="community"><span class="more-symbol" aria-hidden="true">✦</span><span><strong>Community</strong><small>Reime und Performances</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          </div>
+        </section>
+        <section class="ec-discover-group">
+          <h2>Dein Konto</h2>
+          <div class="more-grid">
+            <button type="button" class="more-tile" data-go="hub"><span class="more-symbol" aria-hidden="true">↗</span><span><strong>Creator Hub</strong><small>Fortschritt und Aktivitäten</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="profile"><span class="more-symbol" aria-hidden="true">☺</span><span><strong>Profil</strong><small>Konto und Beiträge</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="premium"><span class="more-symbol" aria-hidden="true">◇</span><span><strong>Premium</strong><small>Mitgliedschaft und Vorteile</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="more-tile" data-go="settings"><span class="more-symbol" aria-hidden="true">⚙</span><span><strong>Einstellungen</strong><small>Design und Präsentationsmodus</small></span><span class="more-arrow" aria-hidden="true">↗</span></button>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -427,22 +440,16 @@
     </section>
 
     <section class="page" data-page="premium">
-      <div class="container app-shell">
-        <div class="pricing-intro"><span class="kicker">Kostenlos oder Premium</span><h1>Mehr Möglichkeiten für deine Reime.</h1><p>Starte kostenlos. Wechsle erst zu Premium, wenn du weitere Werkzeuge brauchst.</p></div>
-        <div class="pricing-grid">
-          <article class="sticker-card price-card">
-            <span class="status-pill">KOSTENLOS</span><h2>0 €</h2><p>Für den Einstieg und die Community.</p>
-            <ul><li>✓ Reimsuche</li><li>✓ Basis Filter</li><li>✓ Community Beiträge</li><li>✓ Beats entdecken</li></ul>
-            <button class="secondary-btn full">Aktueller Plan</button>
-          </article>
-          <article class="sticker-card price-card featured">
-            <div class="popular-star">SEHR<br>BELIEBT</div>
-            <span class="status-pill violet-bg">PREMIUM</span><h2>In Planung</h2><p>Für Rapper, die tiefer suchen wollen.</p>
-            <ul><li>✓ Erweiterte Klang Suche</li><li>✓ Multi Silben Filter</li><li>✓ Unbegrenzte Favoriten</li><li>✓ Keine Werbung</li><li>✓ Producer Extras</li></ul>
-            <button class="candy-btn full" id="premiumTestButton" type="button" disabled>Bald verfügbar</button>
-          </article>
+      <div class="container app-shell ec">
+        <header class="ec-dashboard-hero"><div><span class="ec-kicker">Reimflow</span><h1>Mitgliedschaft</h1>
+          <p>Offene Kurse, Community und Inhalte für freigeschaltete Mitglieder.</p></div><button class="ec-btn" data-go="hub">Meinen Zugang ansehen</button></header>
+        <div class="ec-membership-grid">
+          <section class="ec-dashboard-section"><h2>Offener Zugang</h2><p>Reimsuche, Community und offene Academy-Kurse.</p>
+            <button type="button" class="ec-btn ec-primary" data-go="academy">Kurse entdecken</button></section>
+          <section class="ec-dashboard-section"><h2>Mitgliedervorteile</h2>
+            <p>Freigeschaltete Mitglieder können auf ausgewählte Masterclasses und Beats zugreifen. Abonnements sind in Planung.</p>
+            <button type="button" class="ec-btn" data-go="hub">Vorteile im Creator Hub</button></section>
         </div>
-        <p class="prototype-note">Preis und Leistungsumfang sind in dieser Testversion Platzhalter und können nach Feedback angepasst werden.</p>
       </div>
     </section>
     <section class="page" data-page="studio"><div class="container app-shell ec" id="ec-studio"></div></section>
@@ -452,7 +459,13 @@
     <section class="page" data-page="hub"><div class="container app-shell ec" id="ec-hub"></div></section>
     <section class="page" data-page="admin-ecosystem"><div class="container app-shell ec" id="ec-admin-ecosystem"></div></section>
   </main>
-  <dialog class="ec-dialog" id="ec-dialog"></dialog>
+  <dialog class="ec-dialog" id="ec-dialog" aria-labelledby="ec-dialog-title"></dialog>
+  <section class="ec-player" id="ec-player" aria-label="Beat-Player" hidden>
+    <div class="ec-player-copy"><strong id="ec-player-title"></strong><small id="ec-player-artist"></small></div>
+    <canvas id="ec-waveform" width="320" height="28" aria-hidden="true" hidden></canvas>
+    <audio controls preload="none"></audio>
+    <button class="ec-btn" type="button" data-ec="player-close" aria-label="Player schließen">×</button>
+  </section>
 
   <nav class="mobile-nav" aria-label="Mobile Navigation">
     <button class="active" data-go="home"><span aria-hidden="true">⌂</span>Start</button>
@@ -549,11 +562,11 @@
   <script src="rhyme-fallback.js?v=20261019-de1"></script>
   <script src="rhyme-previews.js?v=20261112-near1"></script>
   <script src="app.js?v=20261125-generalized41-coverage2"></script>
-  <script src="platform.js?v=20261015-real1"></script>
+  <script src="platform.js?v=20261015-real1-ec3"></script>
   <script src="flow-scoring.js?v=20261014-de1"></script>
   <script src="flow-challenge.js?v=20261014-de1"></script>
   <script src="rap-audio.js?v=20261015-wav1"></script>
   <script src="rap-flow.js?v=20261015-wav1"></script>
-  <script src="ecosystem.js?v=2"></script>
+  <script src="ecosystem.js?v=3"></script>
 </body>
 </html>

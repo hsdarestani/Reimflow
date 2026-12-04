@@ -58,6 +58,13 @@ def initialize(c):
     CREATE TABLE IF NOT EXISTS rf_ec_lessons (
         id INTEGER PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES rf_ec_courses(id) ON DELETE CASCADE,
         title TEXT NOT NULL, content TEXT NOT NULL, exercise TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS rf_ec_course_editorial (
+        course_id INTEGER PRIMARY KEY REFERENCES rf_ec_courses(id) ON DELETE CASCADE,
+        instructor_name TEXT NOT NULL, instructor_bio TEXT NOT NULL, outcomes TEXT NOT NULL,
+        cover_url TEXT NOT NULL, trailer_url TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS rf_ec_lesson_video (
+        lesson_id INTEGER PRIMARY KEY REFERENCES rf_ec_lessons(id) ON DELETE CASCADE,
+        recording_url TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS rf_ec_enrollments (
         scope INTEGER NOT NULL, owner INTEGER NOT NULL, course_id INTEGER NOT NULL REFERENCES rf_ec_courses(id) ON DELETE CASCADE,
         PRIMARY KEY(scope,owner,course_id));
@@ -80,6 +87,7 @@ def initialize(c):
     CREATE TABLE IF NOT EXISTS rf_ec_bookmarks (
         scope INTEGER NOT NULL, owner INTEGER NOT NULL, beat_id INTEGER NOT NULL REFERENCES rf_ec_beats(id) ON DELETE CASCADE,
         PRIMARY KEY(scope,owner,beat_id));
+    CREATE INDEX IF NOT EXISTS rf_ec_bookmarks_beat ON rf_ec_bookmarks(beat_id);
     CREATE TABLE IF NOT EXISTS rf_ec_projects (
         id INTEGER PRIMARY KEY, scope INTEGER NOT NULL, owner INTEGER NOT NULL, title TEXT NOT NULL,
         verse TEXT NOT NULL, hook TEXT NOT NULL, bpm INTEGER NOT NULL,
@@ -254,15 +262,21 @@ def settings(c, scope):
 
 
 def courses(c, scope, uid, access, is_admin):
-    data = rows(c, "SELECT * FROM rf_ec_courses WHERE scope=? ORDER BY id", (scope,))
+    data = rows(c, """SELECT course.*, editor.instructor_name, editor.instructor_bio, editor.outcomes,
+                            editor.cover_url, editor.trailer_url
+                       FROM rf_ec_courses course LEFT JOIN rf_ec_course_editorial editor ON editor.course_id=course.id
+                       WHERE course.scope=? ORDER BY course.id""", (scope,))
     for course in data:
         course["locked"] = not (is_admin or access_allowed(course["access"],access))
         course["enrolled"] = bool(c.execute("SELECT 1 FROM rf_ec_enrollments WHERE scope=? AND owner=? AND course_id=?",
                                            (scope,uid,course["id"])).fetchone())
-        fields = "id,title" if course["locked"] else "id,title,content,exercise"
+        fields = "l.id,l.title" if course["locked"] else "l.id,l.title,l.content,l.exercise"
+        can_watch = not course["locked"] and (course["enrolled"] or is_admin)
         course["lessons"] = rows(c, f"""SELECT {fields},
-            EXISTS(SELECT 1 FROM rf_ec_progress p WHERE p.scope=? AND p.owner=? AND p.lesson_id=rf_ec_lessons.id) AS completed
-            FROM rf_ec_lessons WHERE course_id=? ORDER BY id""", (scope,uid, course["id"]))
+            CASE WHEN ? THEN v.recording_url ELSE NULL END AS recording_url,
+            EXISTS(SELECT 1 FROM rf_ec_progress p WHERE p.scope=? AND p.owner=? AND p.lesson_id=l.id) AS completed
+            FROM rf_ec_lessons l LEFT JOIN rf_ec_lesson_video v ON v.lesson_id=l.id
+            WHERE l.course_id=? ORDER BY l.id""", (can_watch,scope,uid,course["id"]))
     return data
 
 
@@ -275,6 +289,9 @@ def catalog(c, scope, uid, access):
             AND (?<>0 OR NOT EXISTS(SELECT 1 FROM rf_blocks WHERE blocker_id=? AND blocked_id=b.owner))
             ORDER BY b.id DESC LIMIT 150""", (scope,uid,scope,scope,uid,scope,uid))
     for beat in beats:
+        count = c.execute("SELECT COUNT(*) FROM rf_ec_bookmarks WHERE beat_id=?", (beat["id"],)).fetchone()[0]
+        if count >= 3:
+            beat["favorite_count"] = count
         beat["producer"] = author(c,scope,beat["owner"])
         beat["verified"] = membership(c,scope,beat["owner"])["verified"]
         beat["locked"] = not access_allowed(beat["access"],access) and beat["owner"] != uid
@@ -837,6 +854,17 @@ def update(c, p, written, discard, scope, user, route, d, uploads):
     return result
 
 
+def media_url(data, key):
+    url = content(data,key,1000,False)
+    if not url:
+        return ""
+    link = urlsplit(url)
+    if (link.scheme != "https" or not link.hostname or link.username or link.password or
+            link.port not in (None,443) or any(ch.isspace() or ord(ch)<32 for ch in url) or "\\" in url):
+        raise Problem(400,"Verwende einen gültigen HTTPS-Link für das Kursmedium.")
+    return url
+
+
 def admin(c, scope, uid, route, d):
     if route in ("admin-live-class","admin-live-cancel"):
         return live_admin(c,scope,route,d)
@@ -845,18 +873,33 @@ def admin(c, scope, uid, route, d):
                   content(d,"description",1000),choice(d.get("access"),("free","premium","exclusive")))
         if d.get("id"):
             item = entity(c,"courses",scope,d["id"])
-            c.execute("UPDATE rf_ec_courses SET title=?,level=?,description=?,access=? WHERE id=?",(*values,item["id"]))
+            cid = item["id"]
+            c.execute("UPDATE rf_ec_courses SET title=?,level=?,description=?,access=? WHERE id=?",(*values,cid))
         else:
-            c.execute("INSERT INTO rf_ec_courses(scope,title,level,description,access) VALUES(?,?,?,?,?)",(scope,*values))
+            cid = c.execute("INSERT INTO rf_ec_courses(scope,title,level,description,access) VALUES(?,?,?,?,?)",
+                            (scope,*values)).lastrowid
+        if any(key in d for key in ("instructor_name","instructor_bio","outcomes","cover_url","trailer_url")):
+            c.execute("""INSERT INTO rf_ec_course_editorial VALUES(?,?,?,?,?,?)
+                         ON CONFLICT(course_id) DO UPDATE SET instructor_name=excluded.instructor_name,
+                         instructor_bio=excluded.instructor_bio,outcomes=excluded.outcomes,
+                         cover_url=excluded.cover_url,trailer_url=excluded.trailer_url""",
+                      (cid,content(d,"instructor_name",100,False),content(d,"instructor_bio",1000,False),
+                       content(d,"outcomes",1200,False),media_url(d,"cover_url"),media_url(d,"trailer_url")))
     elif route == "admin-lesson":
         course = entity(c,"courses",scope,d.get("course_id"))
         values = (content(d,"title",100),content(d,"content",8000),content(d,"exercise",2000))
         if d.get("id"):
             lesson = found(c.execute("SELECT id FROM rf_ec_lessons WHERE id=? AND course_id=?",
                                      (int(d["id"]),course["id"])).fetchone())
-            c.execute("UPDATE rf_ec_lessons SET title=?,content=?,exercise=? WHERE id=?",(*values,lesson[0]))
+            lid = lesson[0]
+            c.execute("UPDATE rf_ec_lessons SET title=?,content=?,exercise=? WHERE id=?",(*values,lid))
         else:
-            c.execute("INSERT INTO rf_ec_lessons(course_id,title,content,exercise) VALUES(?,?,?,?)",(course["id"],*values))
+            lid = c.execute("INSERT INTO rf_ec_lessons(course_id,title,content,exercise) VALUES(?,?,?,?)",
+                            (course["id"],*values)).lastrowid
+        if "recording_url" in d:
+            c.execute("""INSERT INTO rf_ec_lesson_video VALUES(?,?)
+                         ON CONFLICT(lesson_id) DO UPDATE SET recording_url=excluded.recording_url""",
+                      (lid,media_url(d,"recording_url")))
     elif route == "admin-challenge":
         c.execute("INSERT INTO rf_ec_challenges(scope,title,brief,week,event_type) VALUES(?,?,?,?,?)",
                   (scope,content(d,"title",100),content(d,"brief",1300),week_start(),

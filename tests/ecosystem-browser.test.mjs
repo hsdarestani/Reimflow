@@ -26,7 +26,7 @@ async function register(page,width) {
   await page.locator('#registerForm [name="password"]').fill("Demo-password-3217");
   await page.locator('#registerForm button[type="submit"]').click();
   await page.locator("#authDialog").waitFor({state:"hidden"});
-  await action(page,"course").click();
+  await visible(page,'[data-ec="course"]:not([data-id="0"])').first().click();
   await action(page,"enroll").click();
   await set(page,"complete","answer","Am grauen Fenster blickt die Stadt hinaus.\nIch steige aus der Bahn und geh nach Haus.");
   await action(page,"lesson-feedback").click();
@@ -112,12 +112,32 @@ try {
     await page.locator('[name="market_search"]').fill("Kopfsteinpflaster");
     const beat=page.locator(".ec-beat").filter({hasText:"Kopfsteinpflaster"});
     assert.equal(await page.locator(".ec-beat").count(),1);
-    const player=beat.locator("audio");
-    const preview=await page.request.get(base+await player.getAttribute("src"),{headers:{Range:"bytes=0-43"}});
+    const player=page.locator("#ec-player audio");
+    await beat.locator('[data-ec="play-preview"]').click();
+    await page.waitForFunction(()=>document.querySelector("#ec-player audio").currentTime>0);
+    const preview=await page.request.get(new URL(await player.getAttribute("src"),base).href,{headers:{Range:"bytes=0-43"}});
     assert.equal(preview.status(),206);
     assert.equal((await preview.body()).subarray(0,4).toString(),"RIFF");
-    await player.evaluate(audio=>audio.play());
-    await page.waitForFunction(()=>document.querySelector(".ec-beat audio").currentTime>0);
+    await open(page,"academy");
+    assert.equal(await player.evaluate(audio=>audio.paused),false);
+    await open(page,"market");
+    assert.equal(await player.evaluate(audio=>audio.paused),false);
+    await page.locator('#ec-market [data-ec="play-preview"][aria-pressed="true"]').first().click();
+    assert.equal(await player.evaluate(audio=>audio.paused),true);
+    if (width<500) {
+      const dock=await page.locator(".mobile-nav").boundingBox();
+      const playerBox=await page.locator("#ec-player").boundingBox();
+      assert.ok(playerBox.y+playerBox.height<=dock.y,"Player overlaps the navigation dock");
+    }
+    await page.locator('.ec-filters summary').click();
+    await page.locator('[name="market_price"]').selectOption("1500");
+    assert.equal(await page.locator(".ec-beat").count(),1,"Free tier is included in the price ceiling");
+    const keys=page.locator('[name="market_key"]');
+    const unmatched=await keys.locator('option:not([value=""]):not([value="D-Moll"])').first().getAttribute("value");
+    await keys.selectOption(unmatched);
+    assert.equal(await page.locator(".ec-beat").count(),0);
+    await keys.selectOption("");
+    await page.locator('[name="market_price"]').selectOption("");
     await beat.locator('[data-ec="beat"]').click();
     await page.locator('#ec-dialog [data-ec="checkout"][data-id="basic"]').click();
     await page.locator('#ec-dialog [name="accept"]').check();
