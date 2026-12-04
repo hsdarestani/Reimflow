@@ -345,9 +345,10 @@ html[data-theme] .ec .ec-editorial .ec-editorial-copy :is(h1,p) { color:inherit;
 .ec-live-list time { font-weight:700; }
 .ec-countdown { font:600 .76rem var(--ec-meta);color:var(--ec-muted); }
 .ec .ec-market-grid,.ec-dialog .ec-market-grid { display:block;margin:0;border-top:1px solid var(--ec-line); }
+:root[data-design="pro"] .ec-market-grid { --ec-track-padding:7px; }
 .ec .ec-beat,.ec-dialog .ec-beat {
   display:grid;grid-template-columns:104px minmax(0,1.6fr) minmax(0,1fr) auto;align-items:center;gap:clamp(9px,2vw,24px);
-  min-width:0;padding:10px 0;border:0;border-bottom:1px solid var(--ec-line);border-radius:0;background:transparent;
+  min-width:0;padding:var(--ec-track-padding,10px) 0;border:0;border-bottom:1px solid var(--ec-line);border-radius:0;background:transparent;
 }
 .ec-dialog .ec-beat { grid-template-columns:80px minmax(0,1fr) auto; }
 .ec-dialog .ec-track-meta { display:none; }
