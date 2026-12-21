@@ -29,14 +29,14 @@ function suggest(){let lines=verse.value.slice(0,verse.selectionStart).split('\n
 meter.textContent='Zeile '+lines.length+' · ca. '+(l.match(/\p{L}+/gu)||[]).reduce((a,w)=>a+syll(w),0)+' Silben'
 let a=matches(key);chips.replaceChildren(...a.slice(0,8).map(([w])=>button(w,()=>put(w))));if(sheet.open){caption.textContent='Reime auf '+key.trim().split(/\s/).pop();rows(items,a,true)}}
 show.onclick=()=>{sheet.showModal();suggest()}
-function save(){Object.assign(doc,{title:titlebox.value,verse:verse.value,hook:hook.value});try{localStorage.rfDraft=JSON.stringify(doc);note.textContent='Lokal gespeichert'}catch{note.textContent='Speicher voll – bitte TXT exportieren'}suggest()}
+function save(){Object.assign(doc,{title:titlebox.value,verse:verse.value,hook:hook.value});try{localStorage.rfDraft=JSON.stringify(doc);note.textContent='Lokal gespeichert'}catch{note.textContent='Speicher voll. Bitte TXT exportieren'}suggest()}
 function fill(){titlebox.value=doc.title||'';verse.value=doc.verse||'';hook.value=doc.hook||'';suggest()}
 fill();verse.onkeyup=verse.onclick=suggest;verse.oninput=titlebox.oninput=hook.oninput=save
 function replaceDraft(d){if((verse.value||hook.value||titlebox.value)&&!confirm('Lokalen Entwurf ersetzen? Ungesicherte Änderungen gehen verloren.'))return;doc=d;fill();save();sheet.close()}
 newdoc.onclick=()=>replaceDraft({bpm:92,beat_id:null})
 txt.onclick=()=>{let a=document.createElement('a');a.download='Song.txt';a.href='data:text/plain;charset=utf-8,'+encodeURIComponent([doc.title,doc.verse,doc.hook].join('\n\n'));a.click()}
 async function account(){let r=await fetch('/api/platform/ec/snapshot',{cache:'no-store'}),s=await r.json();if(!s.user||s.demo)throw Error();return s}
-$('open').onclick=async()=>{try{let s=await account();caption.textContent='Meine Projekte';items.textContent=s.projects.length?'':'Noch keine Projekte';for(let p of s.projects)items.append(button(p.title,()=>replaceDraft({...p,owner:s.user.id})));sheet.showModal()}catch{note.textContent='Bitte online in der Comic-Version anmelden.'}}
+$('open').onclick=async()=>{try{let s=await account();caption.textContent='Meine Projekte';items.textContent=s.projects.length?'':'Noch keine Projekte';for(let p of s.projects)items.append(button(p.title,()=>replaceDraft({...p,owner:s.user.id})));sheet.showModal()}catch{note.textContent='Bitte unter Mehr im Konto anmelden.'}}
 sync.onclick=async()=>{sync.disabled=true;try{let s=await account();if(!doc.title?.trim()||!doc.verse?.trim())return note.textContent='Titel und Verse ergänzen.';let {title,verse,hook,bpm,beat_id}=doc,id=doc.owner===s.user.id?doc.id:null
 let r=await fetch('/api/platform/ec/project',{method:'POST',headers:{'X-Reimflow-Client':'1','Content-Type':'application/json'},body:JSON.stringify({id,title,verse,hook,bpm,beat_id})}),v=await r.json();if(!r.ok||!v.id)throw Error();doc.id=v.id;doc.owner=s.user.id;save();note.textContent='Im Konto gespeichert'}catch{note.textContent='Nicht synchronisiert. Anmeldung und Verbindung prüfen.'}finally{sync.disabled=false}}
 fetch('words.json').then(r=>r.json()).then(data=>{for(let r of data){let k=lower(r[0]);if(index.has(k))continue;index.set(k,r);words.push(r);if(!groups.has(r[1]))groups.set(r[1],[]);groups.get(r[1]).push(r)}
