@@ -16,7 +16,7 @@ from pathlib import Path
 import rhyme_pronunciation as g2p
 
 PATH = Path(os.getenv("REIMFLOW_LEXICON", str(Path(__file__).with_name("rhyme-lexicon.sqlite"))))
-VOWELS = set("aeiouyäöüɑɐɒæɛɜəɘɚɝɞɪʊɔœøɵɨʉɯʌ")
+VOWELS = set("aeiouyʏäöüɑɐɒæɛɜəɘɚɝɞɪʊɔœøɵɨʉɯʌ")
 EN_ONLY = {"space", "case", "race", "face", "pace", "grace", "base", "place", "trace", "chase", "lace", "embrace", "erase", "replace", "disgrace", "showcase", "interface", "nice", "mouse", "house", "cyberspace"}
 PROPER_NAMES = {"klaus", "claus", "emma", "mays", "thais", "kalahari", "karibe", "rastafari", "ali", "marie", "melanie", "geesthacht"}
 EXCLUDE = EN_ONLY | PROPER_NAMES | {"jacht", "betracht", "emails"}
