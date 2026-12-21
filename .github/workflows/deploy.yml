@@ -18,6 +18,7 @@ jobs:
         run: |
           python3 -m py_compile api.py rhyme_jobs.py platform_api.py ecosystem.py rap-flow-analysis.py rhyme-quality.py rhyme-intent.py style_intelligence.py lyrics_import_lrclib.py lyrics_import_expanded.py
           python3 -m unittest discover -s tests -p "test_platform_api.py"
+          python3 -m unittest discover -s tests -p "test_studio_rap_lexicon.py"
           python3 -m unittest discover -s tests -p "test_rap_flow.py"
           python3 -m unittest discover -s tests -p "test_rhyme_api.py"
           python3 -m unittest discover -s tests -p "test_rhyme_async_http.py"

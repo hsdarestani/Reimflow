@@ -29,7 +29,8 @@ window.studioMotion = (() => {
   }
   function configure(d) {
     const root = d.documentElement
-    root.dataset.rfMotion = reduce.matches || preset==='minimal' ? 'off' : 'full'
+    const localReduce = d.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches
+    root.dataset.rfMotion = reduce.matches || localReduce || preset==='minimal' ? 'off' : 'full'
     root.style.setProperty('--rf-fast',theme().fast+'ms')
     root.style.setProperty('--rf-ease',theme().ease)
     root.style.setProperty('--rf-hold',holdTime+'ms')
@@ -140,6 +141,13 @@ window.studioMotion = (() => {
       batches.clear()
     }
     controllers.set(d,{rest})
+    // Chromium can deliver media changes independently to the embedded document.
+    if (!host) {
+      const localMedia=w.matchMedia('(prefers-reduced-motion: reduce)')
+      const changed=()=>{reset();configure(d)}
+      localMedia.addEventListener('change',changed)
+      w.addEventListener('pagehide',e=>{if(!e.persisted)localMedia.removeEventListener('change',changed)})
+    }
     const fineTargets='.intro .go,.stage,.cards a,#render,#show,.ec-editorial .ec-btn'
     d.addEventListener('pointermove',e=>{
       if (!amount() || !pointer.matches || e.pointerType!=='mouse' || e.buttons) return
@@ -445,7 +453,11 @@ window.studioMotion = (() => {
   fieldset.hidden=false
   fieldset.querySelector('small').hidden=!reduce.matches
   document.querySelectorAll('dialog').forEach(grip)
-  reduce.addEventListener('change',refresh)
+  reduce.addEventListener('change',()=>{
+    refresh()
+    // Reconcile after child-frame media-query propagation/iframe load scheduling.
+    requestAnimationFrame(refresh)
+  })
   document.addEventListener('visibilitychange',()=>{if(document.hidden){reset();disarm()}})
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['data-studio-design']})
   if (!document.getElementById('home').hidden) {

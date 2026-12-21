@@ -10,6 +10,13 @@ try {
   await page.goto(host+'/assets/studio/?theme=modern#suche')
   await page.waitForFunction(()=>words.length >= 400000)
   console.log('Studio words',await page.evaluate(()=>words.length))
+  const editorialCoverage = ['Sadiq','Karim','Ronaldo','Jude Bellingham','Haaland','Digga','Brudi','Wallah','Inshallah','flexen','Disstrack','Straßenrap','Dior','BMW','SSIO','Bushido','Kollegah','MoTrip','Shindy','Eko Fresh','Haftbefehl','Miami Yacine','Punchline','Doubletime','Gucci','Lamborghini','iPhone','Habibi','Kylian Mbappé','Lamine Yamal','TikTok','Deutschrap']
+  assert.deepEqual(await page.evaluate(terms=>terms.filter(w=>!index.has(w.toLowerCase())),editorialCoverage),[])
+  for(const word of ['Sadiq','Karim','Ronaldo','Jude Bellingham','Haaland','Benzema']) {
+    await page.fill('#query',word)
+    assert(await page.evaluate(w=>matches(w).length>0,word),'Missing local rhyme suggestions for '+word)
+  }
+  console.log('Studio editorial vocabulary and direct local lookup passed')
   await page.fill('#query','Karim')
   assert.match(await page.innerText('#results'),/Team/)
   await page.click('#multiRF')
@@ -46,6 +53,9 @@ try {
   await page.waitForFunction(()=>words.length >= 400000)
   assert.equal(await page.getAttribute('html','data-studio-design'),'comic')
   assert.equal(await page.inputValue('#verse'),'In der Nacht')
+  await page.click('nav [href="#suche"]')
+  await page.fill('#query','Sadiq')
+  assert(await page.evaluate(()=>matches('Sadiq').length>0),'Sadiq requires online access')
   console.log('Studio design, filters, editor, embedding and offline checks passed')
 } finally {
   await browser.close()

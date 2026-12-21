@@ -10,7 +10,7 @@ let words=[],index=new Map(),groups=new Map(),favorites=new Set(JSON.parse(local
 for(let k in topics){topic.add(new Option(k,k));topics[k]=new Set(lower(topics[k]).split(' '))}
 for(let n=1;n<=10;n++)sy.add(new Option(n+' Silben',n))
 function syll(w){return index.get(lower(w))?.[2]||Math.max(1,(w.match(/au|ei|eu|äu|ie|[aeiouyäöü]+/gi)||[]).length)}
-function matches(w){let k=lower(w.trim().match(/[\p{L}]+(?=[^\p{L}]*$)/u)?.[0]||'');return (groups.get(index.get(k)?.[1])||[]).filter(r=>lower(r[0])!==k)}
+function matches(w){const input=lower(w.trim());let k=index.has(input)?input:lower(w.trim().match(/[\p{L}]+(?=[^\p{L}]*$)/u)?.[0]||'');const source=index.get(k);return (groups.get(source?.[1])||[]).filter(r=>lower(r[0])!==k).map(r=>source?.[3]?Object.assign([...r],{approx:true}):r)}
 function button(t,fn){let b=document.createElement('button');b.textContent=t;b.onclick=fn;return b}
 function rows(out,arr,insert=false,start=0){
  if(!start)out.textContent=arr.length?'':'Keine Treffer.'
