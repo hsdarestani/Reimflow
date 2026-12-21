@@ -1,4 +1,5 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./rf180.png"><meta name="theme-color" content="#1c1c1c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reimflow"><title>Reimflow Studio</title>
+<script src="./design.js"></script><link rel="stylesheet" href="./design.css">
 <style>
 *{box-sizing:border-box}body{background:#101112;color:#fafaf7;margin:auto;max-width:1160px;padding:0 5%;font:16px/1.5 Arial,sans-serif;color-scheme:dark}header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between;padding:22px 0;border-bottom:1px solid #333}a,button,input,textarea,select{color:inherit;font:inherit;border:0;text-decoration:none}button,input,textarea,select,.btn{background:#242629;border-radius:13px;padding:12px;max-width:100%}button,.btn{cursor:pointer;font-weight:bold}button:hover,.btn:hover{filter:brightness(1.25)}.go,nav a.active{background:#c1fc80;color:#111;padding:13px 20px;border-radius:24px;font-weight:bold}strong,i,b,.heart{color:#c1fc80}header a:first-child{font:bold 26px Arial;letter-spacing:-1.6px}small,p,footer{color:#b4b6bb}h1{font-size:clamp(54px,7vw,92px);line-height:.98;letter-spacing:-.075em;margin:28px 0}h2{font-size:32px;letter-spacing:-1.3px}article{display:grid;grid-template-columns:1.15fr 1fr;gap:5%;align-items:center;padding:8vh 0;background:radial-gradient(ellipse at 82% 50%,#263428,transparent 52%)}article p{max-width:390px;font-size:19px;margin-bottom:36px}.phone{width:min(310px,95%);margin:auto;border-radius:38px;border:6px solid #353739;background:#18191b;box-shadow:0 30px 60px #0008;padding:26px 18px;transform:rotate(4deg)}.phone hr{width:32%;border:3px solid #080808;border-radius:5px}.line{display:flex;align-items:center;border-bottom:1px solid #353638;padding:12px 0;gap:6px}.line>*:first-child,.grow{flex:1;min-width:0;overflow-wrap:anywhere}.line button{background:transparent;padding:9px;text-align:left}.wave{display:flex;align-items:center;height:90px;gap:3px}.wave span{background:#c1fc80;width:4px;border-radius:6px}main{max-width:760px;margin:auto;padding-bottom:100px}nav{position:sticky;top:0;background:#101112fa;padding:14px 0;justify-content:space-between;z-index:2}nav a,nav a.active{padding:10px;font-size:14px}textarea,input:not([type=range]){width:100%;margin:6px 0}textarea{height:30vh;line-height:1.8}label{display:block;margin:16px 0}input[type=range]{width:100%;accent-color:#c1fc80}dialog{background:#191b1d;color:white;border:1px solid #444;border-radius:24px;width:min(520px,96%);max-height:70vh}dialog::backdrop{background:#0009}audio{width:100%}[hidden]{display:none!important}#note{color:#c1fc80;font-size:14px}footer{font-size:14px;margin:32px 0}section{margin-top:22px}#chips{display:flex;gap:8px;overflow:auto}#chips button{white-space:nowrap} @media(max-width:700px){article{display:block;padding:28px 0}.phone{margin:54px auto 16px;transform:none}nav{gap:0;top:auto;position:fixed;bottom:0;left:0;width:100%;padding:14px 5px 22px}nav a,nav a.active{font-size:13px;padding:9px 6px}header{padding:13px 0}.go{padding:12px 16px}footer{margin-bottom:85px}}
 </style>
@@ -137,7 +138,7 @@ const views=[
 '<h2>Mix</h2><p>Stimme　　90 %<br>▂▃▆▃▅▇▂▂▆▃▅▇</p><p>Beat　　　65 %<br>▆▂▃▅▃▂▆▂▃▅▃▂</p><a href="#mix">Aufnahme starten</a>']
 const tabs=[...document.querySelectorAll('.tabs button')]
 tabs.forEach((b,i)=>b.onclick=()=>{tabs.forEach(t=>t.setAttribute('aria-pressed',t===b));$('preview').innerHTML=views[i]});tabs[0].click()
-const pages={flow:['Flow Training','Rhythmus und Timing'],analyse:['Rap Analyse','Aufnahme und Auswertung'],rhymes:['Erweiterte Reimsuche','Phrasen, Aussprache und Wortarten'],academy:['Rap Academy','Kurse und Workshops'],market:['Beat Marktplatz','Beats entdecken und merken'],beats:['Beats & Samples','Uploads aus der Community'],community:['Community','Beiträge und Reime'],challenges:['Challenges','Eigene Parts einreichen'],hub:['Creator Hub','Fortschritt und Aktivitäten'],profile:['Mein Konto','Anmelden und Profil verwalten']}
+const pages={studio:['Studio','Projekte und Beats'],settings:['Einstellungen','Konto und Optionen'],premium:['Premium','Mitgliedschaft'],flow:['Flow Training','Rhythmus und Timing'],analyse:['Rap Analyse','Aufnahme und Auswertung'],rhymes:['Erweiterte Reimsuche','Phrasen, Aussprache und Wortarten'],academy:['Rap Academy','Kurse und Workshops'],market:['Beat Marktplatz','Beats entdecken und merken'],beats:['Beats & Samples','Uploads aus der Community'],community:['Community','Beiträge und Reime'],challenges:['Wettbewerbe','Eigene Parts einreichen'],hub:['Übersicht','Fortschritt und Aktivitäten'],profile:['Mein Konto','Anmelden und Profil verwalten']}
 for(let [k,v] of Object.entries(pages))$(['flow','analyse','rhymes','academy'].includes(k)?'learn':'connect').insertAdjacentHTML('beforeend','<a href="#'+k+'">'+v[0]+'<small>'+v[1]+'</small></a>')
 function toolsRoute(){
 let k=location.hash.slice(1),v=Object.hasOwn(pages,k)?pages[k]:null
@@ -145,10 +146,10 @@ $('tools').querySelector('iframe')?.remove();$('tools').hidden=!v
 if(!v)return
 home.hidden=true;app.hidden=false;$('toolTitle').textContent=v[0];$('loading').textContent=navigator.onLine?'Wird geladen …':'Für diesen Bereich brauchst du Internet.'
 if(!navigator.onLine)return
-let f=document.createElement('iframe');f.title=v[0];f.src='/';f.allow='microphone';f.onload=()=>{try{
+let f=document.createElement('iframe');f.title=v[0];f.style.visibility='hidden';f.src='/';f.allow='microphone';f.onload=()=>{try{
 let d=f.contentDocument,w=f.contentWindow
 if(typeof w.go!=='function')throw Error()
-d.documentElement.dataset.theme='pro';d.documentElement.classList.add('studioEmbedded')
+studioDesign.embed(d)
 let css=d.createElement('style');css.textContent='.mobile-nav,.desktop-nav,body>header,.site-header{display:none!important}';d.head.append(css)
 function cleanLabels(){
 const walker=d.createTreeWalker(d.body,4)
@@ -163,7 +164,7 @@ let queued=false
 new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;cleanLabels()})}}).observe(d.body,{subtree:true,childList:true})
 cleanLabels()
 w.go(k==='analyse'?'flow':k);if(k==='analyse')d.getElementById('flowShowRap').click()
-$('loading').textContent=''
+f.style.visibility='visible';$('loading').textContent=''
 }catch{$('loading').textContent='Bereich konnte nicht geladen werden.'}}
 $('tools').append(f)}
 $('backTool').onclick=()=>location.hash='mehr';addEventListener('hashchange',toolsRoute);toolsRoute()
@@ -379,4 +380,4 @@ body:has(#app:not([hidden])){background:#1c1c1c;--lime:#def881;font-family:-appl
 #installRF::backdrop{background:#000a}
 #installRF button{background:#def881;color:#111;padding:12px 22px}
 @media(display-mode:standalone){.rfInstall{display:none}}
-</style></html>
+</style><script>studioDesign.mount()</script></html>
