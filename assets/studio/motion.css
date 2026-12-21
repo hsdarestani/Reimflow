@@ -1,0 +1,72 @@
+/* The same style sheet is mounted only in Studio and its embedded tools. */
+html[data-rf-motion] #rfMotion{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+  margin:0 5px 24px 0;min-width:0;padding:6px;background:var(--rf-paper);
+  border:var(--rf-line);border-radius:14px;box-shadow:var(--rf-depth)
+}
+html[data-rf-motion] #rfMotion[hidden]{display:none}
+#rfMotion legend{font:700 14px system-ui;padding:0 7px;color:var(--rf-ink)}
+#rfMotion label{margin:0;position:relative;cursor:pointer;font:650 13px/42px system-ui;text-align:center;border-radius:9px}
+#rfMotion label:has(:checked){background:var(--rf-active);color:#171717}
+#rfMotion label:focus-within{outline:2px solid #8275fa}
+#app #rfMotion input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+#rfMotion small{grid-column:1/-1;padding:6px}
+html[data-studio-design=comic] #rfMotion,html[data-studio-design=comic] #rfMotion label{border-radius:5px}
+html[data-studio-design=comic] #rfMotion legend{font:700 18px var(--rf-display);text-transform:uppercase}
+html[data-rf-motion] #holdRF{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}
+#holdRF::after{content:"";position:absolute;inset:auto 0 0;height:4px;background:currentColor;transform-origin:left;transform:scaleX(0)}
+#holdRF[data-arming]::after{animation:rfFill var(--rf-hold) linear forwards}
+#replaceRF form{margin-bottom:12px}
+#replaceRF h2{font-size:24px}
+html[data-rf-motion] #replaceRF #holdRF{background:var(--rf-active);color:#191719}
+html[data-rf-motion] #copyVerse[data-done]{color:var(--rf-ink);outline:2px solid currentColor}
+#tools[aria-busy=true]::after{
+  content:"";position:absolute;inset:135px 6% auto;pointer-events:none;height:210px;opacity:.17;
+  background:linear-gradient(currentColor 0 0) 0 0/55% 24px,
+    linear-gradient(currentColor 0 0) 0 48px/100% 78px,
+    linear-gradient(currentColor 0 0) 0 153px/85% 13px,
+    linear-gradient(currentColor 0 0) 0 185px/68% 13px;
+  background-repeat:no-repeat;border-radius:6px
+}
+html[data-rf-motion] #app #rfModes #askKI:disabled{animation:none;opacity:1}
+html[data-rf-motion] :is(#askKI,#render,#sync):disabled{position:relative;overflow:hidden}
+html[data-rf-motion] :is(#askKI,#render,#sync):disabled::after{
+  content:"";position:absolute;bottom:2px;left:0;width:42%;height:3px;background:currentColor;border-radius:5px
+}
+html[data-rf-motion] #app #rec[data-recording]{outline:2px solid #f45b4d;outline-offset:2px}
+html[data-rf-motion] .rfGrip{display:none}
+@media(max-width:680px){
+  html[data-rf-motion] body>dialog:is(#sheet,#installRF,#replaceRF)[open]{
+    margin:auto auto 0;max-height:min(78dvh,var(--rf-height));width:min(100%,520px);
+    max-width:100%;border-radius:20px 20px 0 0;padding:0 18px calc(22px + env(safe-area-inset-bottom));
+    overscroll-behavior:contain
+  }
+  html[data-rf-motion] .rfGrip{display:grid;place-items:center;height:32px;touch-action:none;cursor:grab}
+  .rfGrip::before{content:"";width:42px;height:4px;background:currentColor;border-radius:6px;opacity:.5}
+}
+@media(prefers-reduced-motion:no-preference){
+  html[data-rf-motion=full] #tools[aria-busy=true]::after{animation:rfBreathe 800ms ease-in-out alternate 8}
+  html[data-rf-motion=full] :is(#askKI,#render,#sync):disabled::after{animation:rfScan 850ms ease-in-out alternate 14}
+  html[data-rf-motion=full] #app #rec[data-recording]{animation:rfRecord 1.2s ease-in-out alternate 10}
+  html[data-rf-motion=full] #field{transition:scale var(--rf-fast) var(--rf-ease)}
+  html[data-rf-motion=full] #field:focus-within{scale:1.008 1.045}
+}
+@keyframes rfFill{to{transform:scaleX(1)}}
+@keyframes rfBreathe{to{opacity:.32}}
+@keyframes rfScan{from{transform:translateX(-40%)}to{transform:translateX(180%)}}
+@keyframes rfRecord{to{outline-color:#f45b4d55}}
+html[data-rf-motion=off] body :is(button,a,dialog,summary,.page,.line,.toast,.rfDesign,.ec-card,.ec-panel,.tabs,.stage,svg),
+html[data-rf-motion=off] body button::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+/* Keep labels and native disabled semantics throughout a pending operation. */
+html[data-rf-motion] #app :is(#render,#sync,#rfModes #askKI):disabled{
+  border-radius:36px;opacity:1;cursor:progress
+}
+html[data-rf-motion=full] #app :is(#render,#sync,#rfModes #askKI) {
+  transition:border-radius var(--rf-fast) var(--rf-ease)
+}
+#app #copyVerse {min-width:6.8em}
+html[data-rf-motion=off] body :is(.stage,.wave,.float,.ec-editorial,.ec-empty,.search-progress-copy,.search-empty,.page-title,.kicker,.ec-btn,.ec-hero) *,
+html[data-rf-motion=off] body :is(a,button,.line,summary,dialog)::before,
+html[data-rf-motion=off] body :is(a,.line,summary,dialog)::after {
+  animation:none!important;transition:none!important
+}

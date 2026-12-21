@@ -36,6 +36,7 @@ window.studioDesign = (() => {
 
   function change(value) {
     if (!valid(value) || value === current) return
+    window.studioMotion?.reset()
     current = value
     try { localStorage.setItem(key, value) } catch {}
     const frame = document.querySelector('#tools iframe')?.contentDocument
@@ -118,6 +119,7 @@ window.studioDesign = (() => {
     d.head.append(style)
     d.querySelector('.ec-themes')?.replaceWith(picker(d))
     paint(d)
+    window.studioMotion?.attach(d)
     // Account hydration may reapply the standalone design asynchronously.
     new MutationObserver(()=>paint(d)).observe(r,{attributes:true,attributeFilter:['data-design','data-theme','data-comic-style']})
   }

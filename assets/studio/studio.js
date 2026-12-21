@@ -32,7 +32,13 @@ show.onclick=()=>{sheet.showModal();suggest()}
 function save(){Object.assign(doc,{title:titlebox.value,verse:verse.value,hook:hook.value});try{localStorage.rfDraft=JSON.stringify(doc);note.textContent='Lokal gespeichert'}catch{note.textContent='Speicher voll. Bitte TXT exportieren'}suggest()}
 function fill(){titlebox.value=doc.title||'';verse.value=doc.verse||'';hook.value=doc.hook||'';suggest()}
 fill();verse.onkeyup=verse.onclick=suggest;verse.oninput=titlebox.oninput=hook.oninput=save
-function replaceDraft(d){if((verse.value||hook.value||titlebox.value)&&!confirm('Lokalen Entwurf ersetzen? Ungesicherte Änderungen gehen verloren.'))return;doc=d;fill();save();sheet.close()}
+async function replaceDraft(d){
+ if(verse.value||hook.value||titlebox.value){
+  const confirmed=window.studioMotion ? await studioMotion.confirmDraft() : confirm('Lokalen Entwurf ersetzen? Ungesicherte Änderungen gehen verloren.')
+  if(!confirmed)return
+ }
+ doc=d;fill();save();sheet.close()
+}
 newdoc.onclick=()=>replaceDraft({bpm:92,beat_id:null})
 txt.onclick=()=>{let a=document.createElement('a');a.download='Song.txt';a.href='data:text/plain;charset=utf-8,'+encodeURIComponent([doc.title,doc.verse,doc.hook].join('\n\n'));a.click()}
 async function account(){let r=await fetch('/api/platform/ec/snapshot',{cache:'no-store'}),s=await r.json();if(!s.user||s.demo)throw Error();return s}

@@ -1,4 +1,4 @@
-const key='rf-studio-1',files=['./','./index.html','./studio.js','./mix.js','./design.js','./design.css','./words.json','./manifest.webmanifest','./rf180.png','./rf192.png','./rf512.png']
+const key='rf-studio-1',files=['./','./index.html','./studio.js','./mix.js','./design.js','./design.css','./motion.js','./motion.css','./words.json','./manifest.webmanifest','./rf180.png','./rf192.png','./rf512.png']
 self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(files.map(f=>new Request(new URL(f,self.location),{cache:'reload'})))).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil((async()=>{
  await self.clients.claim()
