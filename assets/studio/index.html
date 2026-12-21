@@ -170,6 +170,8 @@ $('backTool').onclick=()=>location.hash='mehr';addEventListener('hashchange',too
 })()
 </script><style>
 #field #askKI{background:#cefc72;color:#131512;margin-right:6px;border-radius:11px;padding:9px 14px;white-space:nowrap}
+#results .emptyKI{padding:18px;line-height:1.55;font-size:15px;color:#ddd}
+#askEmpty{display:block;background:var(--lime);color:#141618;padding:12px 18px;font-weight:650;border-radius:14px;margin-top:12px}
 #askKI:disabled{opacity:.6}#aiBox{margin:12px 0;border-radius:16px;background:#20251d;padding:12px}#aiMsg{color:#cffb93;font-size:14px}
 #results .line,#list .line{font-size:12px}
 </style>
@@ -177,16 +179,39 @@ $('backTool').onclick=()=>location.hash='mehr';addEventListener('hashchange',too
 (()=>{
 const cache=new Map(),key=()=>query.value.trim().normalize('NFC')
 let active=key(),pending=false,dataRows=[],notice='',controller
+function ideas(q){
+ const w=lower(q).match(/\p{L}+/gu)?.pop()
+ if(!w||w.length<3)return []
+ const tail=w.slice(-2),vowels=x=>x.replace(/[^aeiouäöüy]/g,'').slice(-2),v=vowels(w),hits=[]
+ for(const [k,r] of index){
+  if(k===w||!k.endsWith(tail))continue
+  let n=2
+  while(n<Math.min(k.length,w.length)&&k.at(-1-n)===w.at(-1-n))n++
+  if(n<3&&(v.length<2||vowels(k)!==v))continue
+  hits.push({word:r[0],syllables:r[2],score:n*4+(vowels(k)===v?5:0)-Math.abs(k.length-w.length)})
+ }
+ return hits.sort((a,b)=>b.score-a.score).slice(0,10)
+}
 function paint(){
 const chosen=window.studioSilben(),local=matches(active),known=new Set(local.map(r=>lower(r[0])))
 const extra=dataRows.filter(x=>x.word&&!known.has(lower(x.word))).map(x=>[x.word,null,Number(x.syllables)||x.word.split(/\s+/).reduce((n,w)=>n+syll(w),0)]).filter(r=>!chosen||Math.min(4,r[2])===chosen)
 const localHits=local.some(r=>!chosen||Math.min(4,r[2])===chosen)
 out.replaceChildren();if(extra.length)rows(out,extra)
 box.hidden=!notice&&!dataRows.length
-msg.textContent=notice+(extra.length?' · '+extra.length+' weitere Vorschläge':dataRows.length&&!pending?' · Keine weiteren Treffer für diese Auswahl':'')
+msg.textContent=notice+(extra.length?' · '+extra.length+(extra.length===1?' weiterer Vorschlag':' weitere Vorschläge'):dataRows.length&&!pending?' · Keine weiteren Treffer für diese Auswahl':'')
 count.hidden=results.hidden=!!extra.length&&!localHits
 count.style.display=count.hidden?'none':''
-if(!localHits&&!extra.length&&active&&!chosen)results.textContent=pending?'Suche läuft …':'Kein direkter Treffer. Mit KI nach Klang suchen.'
+if(!localHits&&!extra.length&&active){
+ results.replaceChildren()
+ const panel=document.createElement('div')
+ panel.className='emptyKI'
+ const filtered=chosen&&(local.length||dataRows.length)
+ panel.textContent=filtered?'Keine Treffer für diese Silbenzahl.':pending?'Die KI sucht nach Reimen …':'Kein Treffer im Wörterbuch. Suche mit KI nach passenden Reimen.'
+ const action=button(filtered?'Alle Silben anzeigen':'✦ Mit KI suchen',()=>filtered?$('pills').firstChild.click():ask.click())
+ action.id='askEmpty'
+ if(filtered||!pending)panel.append(action)
+ results.append(panel)
+}
 if(local.length&&local[0].approx)count.firstChild.textContent='Klangideen · '+active
 }
 const base=matches
@@ -202,8 +227,14 @@ return (groups.get(seed[1])||[]).map(r=>Object.assign([...r],{approx:true}))
 const ask=button('✦ KI',async()=>{
 const q=key();if(!q){query.focus();return}
 if(cache.has(q)){dataRows=cache.get(q);notice='KI · '+q;paint();return}
+if(pending)return
 const current=++seq;controller=new AbortController();let signal=controller.signal
 pending=true;ask.disabled=true;notice='KI sucht weitere Reime …';paint()
+setTimeout(()=>{
+ if(seq!==current||!pending||dataRows.length||matches(q).length)return
+ dataRows=ideas(q)
+ if(dataRows.length){notice='Lokale Klangideen · KI sucht weiter';paint()}
+},0)
 let timer=setTimeout(()=>controllerLocal.abort(),95000),controllerLocal=controller
 try{
 let r=await fetch('/api/rhymes',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,category:'Alle',syllables:'Alle',studio_ai:true}),signal}),data=await r.json(),job=data.job_id
@@ -213,12 +244,13 @@ for(let n=0;r.status===202&&n<110;n++){
 await new Promise(ok=>setTimeout(ok,n<4?450:850))
 if(seq!==current||key()!==q)return
 r=await fetch('/api/rhymes/jobs/'+encodeURIComponent(job),{cache:'no-store',signal});data=await r.json()
+if(seq===current&&r.status===202&&data.partial?.rhymes?.length){dataRows=data.partial.rhymes;notice='Erste Treffer · KI prüft weiter';paint()}
 }
 if(seq!==current||key()!==q)return
 if(!r.ok||r.status===202)throw Error()
 dataRows=data.rhymes||[];notice=dataRows.length?'KI · '+q:'Keine weiteren geprüften Treffer.'
 if(dataRows.length){if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(q,dataRows)}
-}catch{if(seq===current)notice='KI gerade nicht erreichbar.'}finally{clearTimeout(timer);if(seq===current){pending=false;ask.disabled=false;paint()}}
+}catch{if(seq===current){dataRows=[];notice='KI gerade nicht erreichbar.'}}finally{clearTimeout(timer);if(seq===current){pending=false;ask.disabled=false;paint()}}
 })
 ask.id='askKI';ask.title='Weitere Reime mit KI suchen';$('field').append(ask)
 let seq=0,box=document.createElement('div'),msg=document.createElement('div'),out=document.createElement('div')
