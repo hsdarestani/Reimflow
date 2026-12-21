@@ -16,11 +16,11 @@ function rows(out,arr,insert=false,start=0){
  if(!start)out.textContent=arr.length?'':'Keine Treffer.'
  for(let r of arr.slice(start,start+40)){let w=r[0],d=document.createElement('div');d.className='line'
  let heart=button(favorites.has(w)?'♥':'♡',()=>{favorites.has(w)?favorites.delete(w):favorites.add(w);localStorage.rfHearts=JSON.stringify([...favorites]);draw();if(sheet.open)suggest()});heart.className='heart';heart.title='Favorit'
- d.append(button(w,()=>{if(insert)put(w);else{query.value=w;location.hash='suche';draw();scrollTo(0,0)}}),r[2]+' Silb.',heart,button('＋',()=>put(w)));out.append(d)}
+ d.append(button(w,()=>{if(insert)put(w);else{query.value=w;location.hash='suche';draw();scrollTo(0,0)}}),(r[3]?'≈ ':'')+r[2]+' Silb.',heart,button('＋',()=>put(w)));out.append(d)}
  if(arr.length>start+40){let b=button('Weitere anzeigen',()=>{b.remove();rows(out,arr,insert,start+40)});out.append(b)}
 }
 function draw(){if(!suche.hidden){let a=matches(query.value);count.textContent=a.length+' Klangtreffer · ＋ in den Text';rows(results,a)}
-if(!buch.hidden){let cat=topics[topic.value],s=lower(filter.value);rows(list,words.filter(([w,k,n])=>(!only||favorites.has(w))&&(!sy.value||n==sy.value)&&(!cat||cat.has(lower(w)))&&lower(w).includes(s)))}}
+if(!buch.hidden){let cat=topics[topic.value],s=lower(filter.value);let pool=only?[...favorites].map(w=>index.get(lower(w))||[w,null,syll(w)]):words;rows(list,pool.filter(([w,k,n])=>(!only||favorites.has(w))&&(!sy.value||n==sy.value)&&(!cat||cat.has(lower(w)))&&lower(w).includes(s)))}}
 function route(){let id=location.hash.slice(1);if(!['suche','text','buch','mix','mehr'].includes(id))id='';home.hidden=!!id;app.hidden=!id;enter.hidden=!!id;document.querySelectorAll('main section').forEach(e=>e.hidden=e.id!==id);document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash===location.hash));draw();scrollTo(0,0)}
 onhashchange=route;route();for(let x of [query,filter,sy,topic])x.oninput=draw
 fav.onclick=()=>{only=!only;fav.textContent=(only?'♥':'♡')+' Favoriten';draw()}
