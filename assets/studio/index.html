@@ -1,9 +1,9 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reimflow Studio</title>
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./rf180.png"><meta name="theme-color" content="#1c1c1c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reimflow"><title>Reimflow Studio</title>
 <style>
 *{box-sizing:border-box}body{background:#101112;color:#fafaf7;margin:auto;max-width:1160px;padding:0 5%;font:16px/1.5 Arial,sans-serif;color-scheme:dark}header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between;padding:22px 0;border-bottom:1px solid #333}a,button,input,textarea,select{color:inherit;font:inherit;border:0;text-decoration:none}button,input,textarea,select,.btn{background:#242629;border-radius:13px;padding:12px;max-width:100%}button,.btn{cursor:pointer;font-weight:bold}button:hover,.btn:hover{filter:brightness(1.25)}.go,nav a.active{background:#c1fc80;color:#111;padding:13px 20px;border-radius:24px;font-weight:bold}strong,i,b,.heart{color:#c1fc80}header a:first-child{font:bold 26px Arial;letter-spacing:-1.6px}small,p,footer{color:#b4b6bb}h1{font-size:clamp(54px,7vw,92px);line-height:.98;letter-spacing:-.075em;margin:28px 0}h2{font-size:32px;letter-spacing:-1.3px}article{display:grid;grid-template-columns:1.15fr 1fr;gap:5%;align-items:center;padding:8vh 0;background:radial-gradient(ellipse at 82% 50%,#263428,transparent 52%)}article p{max-width:390px;font-size:19px;margin-bottom:36px}.phone{width:min(310px,95%);margin:auto;border-radius:38px;border:6px solid #353739;background:#18191b;box-shadow:0 30px 60px #0008;padding:26px 18px;transform:rotate(4deg)}.phone hr{width:32%;border:3px solid #080808;border-radius:5px}.line{display:flex;align-items:center;border-bottom:1px solid #353638;padding:12px 0;gap:6px}.line>*:first-child,.grow{flex:1;min-width:0;overflow-wrap:anywhere}.line button{background:transparent;padding:9px;text-align:left}.wave{display:flex;align-items:center;height:90px;gap:3px}.wave span{background:#c1fc80;width:4px;border-radius:6px}main{max-width:760px;margin:auto;padding-bottom:100px}nav{position:sticky;top:0;background:#101112fa;padding:14px 0;justify-content:space-between;z-index:2}nav a,nav a.active{padding:10px;font-size:14px}textarea,input:not([type=range]){width:100%;margin:6px 0}textarea{height:30vh;line-height:1.8}label{display:block;margin:16px 0}input[type=range]{width:100%;accent-color:#c1fc80}dialog{background:#191b1d;color:white;border:1px solid #444;border-radius:24px;width:min(520px,96%);max-height:70vh}dialog::backdrop{background:#0009}audio{width:100%}[hidden]{display:none!important}#note{color:#c1fc80;font-size:14px}footer{font-size:14px;margin:32px 0}section{margin-top:22px}#chips{display:flex;gap:8px;overflow:auto}#chips button{white-space:nowrap} @media(max-width:700px){article{display:block;padding:28px 0}.phone{margin:54px auto 16px;transform:none}nav{gap:0;top:auto;position:fixed;bottom:0;left:0;width:100%;padding:14px 5px 22px}nav a,nav a.active{font-size:13px;padding:9px 6px}header{padding:13px 0}.go{padding:12px 16px}footer{margin-bottom:85px}}
 </style>
 <header><a href="./"><b>≋</b> reimflow</a><a class="go" href="#suche" id="enter">App öffnen</a></header>
-<div id="home"><div class="intro"><h1>Schreib, was<br><em>bleibt.</em></h1><p>Finde Reime, feile an deinem Text und nimm deinen Part auf. Alles in deinem Browser.</p><a class="go" href="#suche">App öffnen</a></div>
+<div id="home"><div class="intro"><h1>Schreib, was<br><em>bleibt.</em></h1><p>Finde Reime, feile an deinem Text und nimm deinen Part auf. Alles in deinem Browser.</p><a class="go" href="#suche">App öffnen</a> <button class="rfInstall">Auf dem iPhone installieren</button></div>
 <div class="stage"><div class="vinyl"></div><div class="device"><div class="island"></div><div id="preview"></div></div><div class="float left">Dein Flow<div id="wave" class="wave"></div></div><div class="float right">Favoriten　<b>♥</b><div>Mitternacht</div></div></div>
 <div class="tabs"><button>Reimsuche</button><button>Textstudio</button><button>Mix</button></div>
 <div class="extras"><h2>Dein nächster Schritt</h2><div class="cards"><a href="#buch"><b>Wortschatz</b><p>Stöbere nach Thema und Silbenzahl.</p></a><a href="#flow"><b>Flow üben</b><p>Halte den Takt und prüfe dein Timing.</p></a><a href="#academy"><b>Rap Academy</b><p>Entdecke Kurse und Workshops.</p></a></div></div></div>
@@ -12,7 +12,7 @@
 <section id="buch"><h2>Bibliothek</h2><div class="row"><select id="topic" aria-label="Thema"><option value="">Alle Themen</option></select><select id="sy" aria-label="Silben"><option value="">Alle Silben</option></select><button id="fav">♡ Favoriten</button></div><input id="filter" placeholder="Wort suchen" aria-label="Wort suchen"><div id="list"></div></section>
 <section id="text"><div class="row"><h2 class="grow">Textstudio</h2><button id="newdoc">＋ Neu</button><button id="open">Projekte</button></div><input id="titlebox" placeholder="Titel" aria-label="Titel"><textarea id="verse" placeholder="Schreib deinen Part …" aria-label="Verse"></textarea><div class="row"><small class="grow" id="meter"></small><button class="go" id="show">Reime</button></div><p id="chips"></p><input id="hook" placeholder="Hook" aria-label="Hook"><p id="note"></p><div class="row"><button id="sync">Im Konto speichern</button><button id="txt">TXT</button><a href="#mix">Zum Mix</a></div></section>
 <section id="mix"><h2>Mix & Aufnahme</h2><label>Beat<input type="file" accept="audio/*" id="beat"></label><label>Vocals<input type="file" accept="audio/*" id="vocal"></label><button id="rec">● Aufnehmen</button> <small>Mit Kopfhörern aufnehmen</small><div id="controls"></div><button class="go" id="render">Mix erstellen</button> <a id="download" hidden download="Reimflow.wav">WAV</a><p id="info"></p><audio id="player" controls></audio></section>
-<section id="mehr"><h2>Entdecken</h2><h3>Schreiben und üben</h3><div id="learn"></div><h3>Musik und Community</h3><div id="connect"></div><h3>Offline</h3><p>Suche, Entwürfe, Favoriten und lokaler Mix bleiben auf diesem Gerät verfügbar. Für die Bereiche oben brauchst du Internet.</p><a href="/rhyme-lexicon-notice.txt">Quellen und Lizenzen</a></section></main>
+<section id="mehr"><h2>Entdecken</h2><h3>Schreiben und üben</h3><div id="learn"></div><h3>Musik und Community</h3><div id="connect"></div><button class="rfInstall">Auf dem iPhone installieren</button><h3>Offline</h3><p>Suche, Entwürfe, Favoriten und lokaler Mix bleiben auf diesem Gerät verfügbar. Für die Bereiche oben brauchst du Internet.</p><a href="/rhyme-lexicon-notice.txt">Quellen und Lizenzen</a></section></main>
 <footer><span>Reimflow Studio</span><a href="/">Original</a></footer><dialog id="sheet"><button onclick="this.parentNode.close()">Schließen ×</button><h2 id="caption"></h2><div id="items"></div></dialog>
 <script>for(let n=0;n<40;n++)wave.innerHTML+='<span style="height:'+(8+66*Math.abs(Math.sin(n*.27)*Math.cos(n*1.6)))+'px"></span>'</script>
 <script src="studio.js"></script><script src="mix.js"></script>
@@ -212,12 +212,53 @@ if(!localHits&&!extra.length&&active){
  if(filtered||!pending)panel.append(action)
  results.append(panel)
 }
-if(local.length&&local[0].approx)count.firstChild.textContent='Klangideen · '+active
+const approx=local.some(r=>r.approx)
+if(approx)count.firstChild.textContent='Klangideen · '+active
+$('hintRF').hidden=!approx||dismissed===active
+if(approx&&!notice&&localHits){
+ const more=button('✦ Mit KI suchen',()=>ask.click());more.id='askEmpty';results.append(more)
 }
+}
+let dismissed='',multi=false
 const base=matches
+const sounds=[
+ [/(rim|lim|kim|eem|iem|him)$/,'Team intim Stream Dream Beam Berlin Kamin Amin Termin Medizin'],
+ [/aldo$/,'Saldo Sollsaldo Kommando Fernando Armando'],
+ [/ema$/,'Thema Schema Reimschema Gesprächsthema'],
+ [/ino$/,'Kino Casino'],[/ano$/,'Piano Milano'],
+ [/ando$/,'Kommando Fernando Armando'],
+ [/ina$/,'Ballerina China'],[/in$/,'Berlin Kamin Termin Medizin Amin'],
+ [/on$/,'Ballon Balkon Beton'],[/ay$/,'Mai frei dabei']
+]
+const endings=new Map()
+function nearby(last,direct){
+ const family=sounds.find(([p])=>p.test(last))
+ if(last.length<3||(!family&&direct.length>=4))return direct
+ const picks=[],seen=new Set([last])
+ function add(r){if(r&&!seen.has(lower(r[0]))){seen.add(lower(r[0]));picks.push(Object.assign([...r],{approx:true}))}}
+ if(family){
+ for(const w of family[1].split(' '))add(index.get(lower(w)))
+ for(const w of family[1].split(' ').slice(0,2)){
+ const seed=index.get(lower(w))
+ if(seed)for(const r of (groups.get(seed[1])||[]).slice(0,12))add(r)
+ }}
+ if(words.length&&last.length>=4){
+ const k=last.slice(-3)
+ if(!endings.has(k)){
+ const hits=[]
+ for(const [word,r] of index){if(word.endsWith(k))hits.push(r);if(hits.length>=30)break}
+ if(endings.size>100)endings.clear()
+ endings.set(k,hits)
+ }
+ endings.get(k).forEach(add)
+ }
+ if(family&&picks.length&&direct.every(r=>r[3]))return picks.concat(direct.filter(r=>!seen.has(lower(r[0]))))
+ return direct.concat(picks.filter(r=>!direct.some(d=>d[0]===r[0])))
+}
 matches=w=>{
 let direct=base(w),last=lower(w.trim().split(/\s+/).pop())
-if(direct.length||index.has(last))return direct
+direct=nearby(last,direct)
+if(direct.length)return direct
 let anchor=[[/((?:r|s|d|l|t|h)im|eem)$/,'intim'],[/ema$/,'thema'],[/ano$/,'piano'],[/ino$/,'kino'],[/ion$/,'mission'],[/ell$/,'schnell'],[/ette$/,'kette'],[/ier$/,'tier'],[/acht$/,'nacht'],[/ein$/,'stein'],[/anz$/,'tanz'],[/au$/,'blau'],[/ei$/,'frei'],[/ung$/,'zeitung'],[/icht$/,'licht'],[/or$/,'tor'],[/and$/,'land'],[/uss$/,'fluss'],[/alt$/,'kalt'],[/all$/,'ball']].find(([pattern])=>last.length>=4&&pattern.test(last))?.[1]
 if(typeof anchor!=='string')return direct
 let seed=index.get(anchor)||(anchor==='intim'?index.get('team'):anchor==='thema'?index.get('schema'):null)
@@ -259,7 +300,83 @@ const originalDraw=draw;draw=()=>{
 if(active!==key()){active=key();seq++;controller?.abort();pending=false;ask.disabled=false;dataRows=[];notice='';box.hidden=true;out.replaceChildren()}
 originalDraw();if(!suche.hidden)paint()
 }
+const field=$('field'),pills=$('pills')
+const favSearch=button('',()=>{only=true;fav.textContent='♥ Favoriten';filter.value=sy.value=topic.value='';location.hash='buch'})
+favSearch.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21 3.8 13C-2 6 6 0 12 6 18 0 26 6 20.2 13Z"/></svg>'
+favSearch.id='favSearch';favSearch.setAttribute('aria-label','Favoriten')
+field.after(favSearch)
+const hint=document.createElement('div');hint.id='hintRF'
+hint.append('Hier findest du auch ähnliche Klänge. Für längere Reime wähle Mehrwort.',button('×',()=>{dismissed=active;hint.hidden=true}))
+hint.lastChild.setAttribute('aria-label','Hinweis schließen');count.before(hint)
+const mode=button('Mehrwort',()=>{multi=!multi;mode.setAttribute('aria-pressed',String(multi));draw()})
+mode.id='multiRF';mode.setAttribute('aria-pressed','false')
+const controls=document.createElement('div');controls.id='rfModes'
+const syl=button('Silben',()=>{pills.hidden=!pills.hidden;syl.setAttribute('aria-expanded',String(!pills.hidden))})
+pills.hidden=true;syl.setAttribute('aria-expanded','false')
+controls.append(syl,ask,mode);pills.before(controls)
+pills.addEventListener('click',()=>{syl.textContent=window.studioSilben()?pills.querySelector('.sel').textContent:'Silben'})
+const simple=matches
+matches=w=>{
+ const list=simple(w)
+ if(!multi||suche.hidden)return list
+ return list.map(r=>{
+ const prefix=({__proto__:null,team:'im',saldo:'mein',kommando:'auf mein',berlin:'in',kamin:'am',termin:'ein',medizin:'wie',kino:'im',thema:'zum',stream:'im',schema:'nach',piano:'am',ballon:'im',balkon:'am',beton:'aus',extrem:'so',intim:'ganz'})[lower(r[0])]||(/^[A-ZÄÖÜ]/.test(r[0])?'wie':'so')
+ return Object.assign([prefix+' '+r[0],null,r[2]+prefix.split(' ').reduce((n,x)=>n+syll(x),0)],{approx:true})
+ })
+}
+for(const a of document.querySelectorAll('#app nav a')){
+ const label=a.textContent;a.setAttribute('aria-label',label);a.lastChild.replaceWith(Object.assign(document.createElement('span'),{textContent:label}))
+}
+const guide=document.createElement('dialog');guide.id='installRF'
+guide.innerHTML='<h2>Reimflow auf dem iPhone</h2><ol><li>Öffne diese Seite in Safari.</li><li>Tippe auf Teilen. Je nach Ansicht findest du es unter Mehr.</li><li>Wähle „Zum Homebildschirm hinzufügen“.</li><li>Aktiviere die Option zum Öffnen als Webapp und tippe auf Hinzufügen.</li></ol><p>Öffne Reimflow einmal online. Unter Mehr siehst du, wann das Wörterbuch offline bereit ist. KI braucht Internet.</p>'
+guide.append(button('Fertig',()=>guide.close()));document.body.append(guide)
+for(const el of document.querySelectorAll('.rfInstall'))el.onclick=()=>guide.showModal()
+if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){
+ document.querySelectorAll('.rfInstall').forEach(el=>el.hidden=true)
+ if(!location.hash)location.replace('#suche')
+}
 query.oninput=()=>draw();draw()
 $('status').insertAdjacentHTML('beforebegin','<p>≈ bedeutet geschätzte Aussprache. Der Wortschatz enthält auch gebeugte Formen.</p>')
 })()
-</script></html>
+</script><style>
+body:has(#app:not([hidden])){background:#1c1c1c;--lime:#def881;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#app{padding:env(safe-area-inset-top) 5% 0;padding-inline:min(5vw,22px)}
+#bar{font-size:19px;letter-spacing:.1px;border-bottom:1px solid #303030;margin:0 -22px 12px;padding:14px 22px}
+#bar a{background:#252525;border-radius:28px;padding:8px 14px}
+#searchtools{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:8px;background:#1c1c1c;padding-bottom:12px}
+#field,#app #favSearch,#app #query{background:#252525;border-radius:13px;color:#eee}
+#field #query{min-width:0;padding:11px 12px}
+#app #favSearch{padding:0;display:grid;place-items:center}
+#favSearch svg{width:21px;height:21px}
+#rfModes,#pills{grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:0}
+#rfModes{margin-top:12px}
+#app #rfModes button{background:#2b2b2b;padding:8px 13px;border-radius:25px;font-size:13px;color:#ddd}
+#app #rfModes #askKI{margin-left:auto;color:var(--lime)}
+#multiRF:before{content:'Ⅲ';color:var(--lime);padding-right:8px}
+#app #rfModes button:is([aria-pressed=true],[aria-expanded=true]),#pills .sel{background:var(--lime);color:#171717}
+#multiRF[aria-pressed=true]:before{color:inherit}
+#pills[hidden],#hintRF[hidden]{display:none}
+#pills button{padding:8px 10px}
+#hintRF{display:flex;align-items:center;background:#2c2c2c;border-radius:15px;line-height:1.45;font-size:14px;padding:14px;gap:10px}
+#hintRF:before{content:'ⓘ';color:#ccc}
+#hintRF button{padding:5px;font-size:20px;background:none}
+#count{margin:8px 3px;font-size:12px;color:#aaa}
+#results,#list{background:#252525}
+#app #suche .line{min-height:48px;border-color:#393939;padding:0 6px 0 16px;font-size:11px;color:#999}
+#app #suche .line button:first-child{font-size:16px;font-weight:450;letter-spacing:.2px}
+#app #suche .line button:last-child{padding:10px 6px;color:#bcd489}
+#app #suche .line .heart{color:#999}
+#app #askEmpty{margin:12px}
+#app nav{width:max-content;max-width:96%;margin:auto;bottom:calc(14px + env(safe-area-inset-bottom));padding:6px;background:#121212f5;border:1px solid #222;border-radius:40px;box-shadow:0 6px 25px #0007;gap:1px}
+#app nav a{min-width:0;display:flex;align-items:center;justify-content:center;min-height:43px;padding:0 clamp(8px,3vw,16px);color:#ccc;border-radius:30px;font-size:14px}
+#app nav a:not(.active) span{display:none}
+#app nav .active{color:white;background:#363636}
+#app nav svg{background:none;padding:0;width:20px;height:20px;flex-shrink:0}
+#app nav span{margin-left:4px}
+.rfInstall,#app .rfInstall{background:#292929;color:#e3fc96;padding:14px 16px;border-radius:14px;font-size:14px;margin:10px 0}
+#installRF{max-width:min(92vw,400px);background:#222;color:white;border:1px solid #444;border-radius:24px;padding:22px}
+#installRF li{margin:12px 0}
+#installRF::backdrop{background:#000a}
+#installRF button{background:#def881;color:#111;padding:12px 22px}
+@media(display-mode:standalone){.rfInstall{display:none}}
+</style></html>
