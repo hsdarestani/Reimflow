@@ -148,6 +148,7 @@ if(!navigator.onLine)return
 let f=document.createElement('iframe');f.title=v[0];f.src='/';f.allow='microphone';f.onload=()=>{try{
 let d=f.contentDocument,w=f.contentWindow
 if(typeof w.go!=='function')throw Error()
+d.documentElement.dataset.theme='pro';d.documentElement.classList.add('studioEmbedded')
 let css=d.createElement('style');css.textContent='.mobile-nav,.desktop-nav,body>header,.site-header{display:none!important}';d.head.append(css)
 function cleanLabels(){
 const walker=d.createTreeWalker(d.body,4)
@@ -166,5 +167,32 @@ $('loading').textContent=''
 }catch{$('loading').textContent='Bereich konnte nicht geladen werden.'}}
 $('tools').append(f)}
 $('backTool').onclick=()=>location.hash='mehr';addEventListener('hashchange',toolsRoute);toolsRoute()
+})()
+</script><style>
+#field #askKI{background:#cefc72;color:#131512;margin-right:6px;border-radius:11px;padding:9px 14px;white-space:nowrap}
+#askKI:disabled{opacity:.6}#aiBox{margin:12px 0;border-radius:16px;background:#20251d;padding:12px}#aiMsg{color:#cffb93;font-size:14px}
+#results .line,#list .line{font-size:12px}
+</style>
+<script>
+(()=>{
+const ask=button('✦ KI',async()=>{
+const q=query.value.trim();if(!q){query.focus();return}
+const current=++seq;ask.disabled=true;box.hidden=false;out.replaceChildren();msg.textContent='KI sucht weitere Reime …'
+try{
+let r=await fetch('/api/rhymes',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,category:'Alle',syllables:'Alle',studio_ai:true}),signal:AbortSignal.timeout(45000)}),data=await r.json(),job=data.job_id
+for(let n=0;r.status===202&&n<90;n++){await new Promise(ok=>setTimeout(ok,900));if(seq!==current)return;r=await fetch('/api/rhymes/jobs/'+encodeURIComponent(job),{cache:'no-store',signal:AbortSignal.timeout(12000)});data=await r.json()}
+if(seq!==current)return
+if(!r.ok||r.status===202)throw Error()
+const local=new Set(matches(q).map(x=>lower(x[0])))
+let extra=(data.rhymes||[]).filter(x=>x.word&&!local.has(lower(x.word))).map(x=>[x.word,null,x.syllables||syll(x.word)])
+msg.textContent=extra.length?'Weitere Vorschläge · '+extra.length:'Keine weiteren geprüften Treffer.'
+if(extra.length)rows(out,extra)
+}catch{if(seq===current)msg.textContent='KI gerade nicht erreichbar. Die lokale Suche bleibt verfügbar.'}finally{if(seq===current)ask.disabled=false}
+})
+ask.id='askKI';ask.title='Weitere Reime mit KI suchen';$('field').append(ask)
+let seq=0,box=document.createElement('div'),msg=document.createElement('div'),out=document.createElement('div')
+box.id='aiBox';msg.id='aiMsg';msg.setAttribute('role','status');box.hidden=true;box.append(msg,out);$('searchtools').after(box)
+const originalDraw=draw;draw=()=>{seq++;box.hidden=true;ask.disabled=false;originalDraw()}
+$('status').insertAdjacentHTML('beforebegin','<p>≈ bedeutet geschätzte Aussprache. Der Wortschatz enthält auch gebeugte Formen.</p>')
 })()
 </script></html>
