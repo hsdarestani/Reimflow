@@ -238,49 +238,23 @@ if(approx&&!notice&&localHits){
 }
 let dismissed='',multi=false
 const base=matches
-const sounds=[
- [/(rim|lim|kim|eem|iem|him)$/,'Team intim Stream Dream Beam Berlin Kamin Amin Termin Medizin'],
- [/aldo$/,'Saldo Sollsaldo Kommando Fernando Armando'],
- [/ema$/,'Thema Schema Reimschema Gesprächsthema'],
- [/ino$/,'Kino Casino'],[/ano$/,'Piano Milano'],
- [/ando$/,'Kommando Fernando Armando'],
- [/ina$/,'Ballerina China'],[/in$/,'Berlin Kamin Termin Medizin Amin'],
- [/on$/,'Ballon Balkon Beton'],[/ay$/,'Mai frei dabei']
-]
-const endings=new Map()
-function nearby(last,direct){
- const family=sounds.find(([p])=>p.test(last))
- if(last.length<3||(!family&&direct.length>=4))return direct
- const picks=[],seen=new Set([last])
- function add(r){if(r&&!seen.has(lower(r[0]))){seen.add(lower(r[0]));picks.push(Object.assign([...r],{approx:true}))}}
- if(family){
- for(const w of family[1].split(' '))add(index.get(lower(w)))
- for(const w of family[1].split(' ').slice(0,2)){
- const seed=index.get(lower(w))
- if(seed)for(const r of (groups.get(seed[1])||[]).slice(0,12))add(r)
- }}
- if(words.length&&last.length>=4){
- const k=last.slice(-3)
- if(!endings.has(k)){
- const hits=[]
- for(const [word,r] of index){if(word.endsWith(k))hits.push(r);if(hits.length>=30)break}
- if(endings.size>100)endings.clear()
- endings.set(k,hits)
- }
- endings.get(k).forEach(add)
- }
- if(family&&picks.length&&direct.every(r=>r[3]))return picks.concat(direct.filter(r=>!seen.has(lower(r[0]))))
- return direct.concat(picks.filter(r=>!direct.some(d=>d[0]===r[0])))
-}
+// Group ids represent complete stressed IPA tails. Slant links are built
+// with the server's near_key and never inferred from written endings.
 matches=w=>{
-let direct=base(w),last=lower(w.trim().split(/\s+/).pop())
-direct=nearby(last,direct)
-if(direct.length)return direct
-let anchor=[[/((?:r|s|d|l|t|h)im|eem)$/,'intim'],[/ema$/,'thema'],[/ano$/,'piano'],[/ino$/,'kino'],[/ion$/,'mission'],[/ell$/,'schnell'],[/ette$/,'kette'],[/ier$/,'tier'],[/acht$/,'nacht'],[/ein$/,'stein'],[/anz$/,'tanz'],[/au$/,'blau'],[/ei$/,'frei'],[/ung$/,'zeitung'],[/icht$/,'licht'],[/or$/,'tor'],[/and$/,'land'],[/uss$/,'fluss'],[/alt$/,'kalt'],[/all$/,'ball']].find(([pattern])=>last.length>=4&&pattern.test(last))?.[1]
-if(typeof anchor!=='string')return direct
-let seed=index.get(anchor)||(anchor==='intim'?index.get('team'):anchor==='thema'?index.get('schema'):null)
-if(!seed)return direct
-return (groups.get(seed[1])||[]).map(r=>Object.assign([...r],{approx:true}))
+ const direct=base(w)
+ const input=lower(w.trim())
+ const source=index.get(input)||index.get(lower(input.match(/[\p{L}]+(?=[^\p{L}]*$)/u)?.[0]||''))
+ if(!source)return direct
+ const result=direct.map(r=>r[3]?Object.assign([...r],{approx:true}):r)
+ const links=window.rfNearIPA?.[source[1]]||[]
+ let added=0
+ for(const id of links){
+   for(const r of groups.get(id)||[]){
+     result.push(Object.assign([...r],{approx:true}))
+     if(++added===30)return result
+   }
+ }
+ return result
 }
 const ask=button('✦ KI',async()=>{
 const q=key();if(!q){query.focus();return}
