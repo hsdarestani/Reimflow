@@ -8,6 +8,10 @@ import re
 import unicodedata
 from pathlib import Path
 
+# German readings for otherwise ungrouped terms. Keep these estimates
+# distinct from dictionary transcriptions and stress the last spoken letter.
+RAP_IPA = {"m5":"ɛm ˈfʏnf", "ysl":"ʏpsilɔn ɛs ˈɛl", "fürth":"fʏʁt"}
+
 # Explicit German rap-style end-sound hypotheses, not native pronunciation.
 ANCHORS = {
     "karim":"Team", "kareem":"Team", "hakim":"Team", "selim":"Team",
@@ -58,7 +62,7 @@ def extend(path, groups, inventory, phonemize, tail, syllables):
         if prev is not None and not (len(prev)>3 and prev[3]):
             preserved += 1
             continue
-        phonetic = phonemize(word, voice)
+        phonetic = RAP_IPA.get(key) or phonemize(word, voice)
         if not phonetic:
             phonetic = phonemize(word, "de")
         rhyme_key = tail(phonetic) if phonetic else ""
@@ -83,7 +87,7 @@ def extend(path, groups, inventory, phonemize, tail, syllables):
         else:
             # Keep the original estimate unless a specific pronunciation/voice
             # was intentionally supplied. Preserve other existing group IDs.
-            if not anchor and voice == "de":
+            if not anchor and key not in RAP_IPA and voice == "de":
                 row[1:3] = prev[1:3]
             rows[i] = row
             updated += 1
