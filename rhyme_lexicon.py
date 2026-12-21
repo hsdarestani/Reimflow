@@ -37,7 +37,10 @@ PHRASES = ("für mich kein Thema", "spreng das Schema", "mitten im Dilemma",
     "am Ende der Zeit", "jetzt bin ich bereit", "aus tiefstem Herzen", "in einer Welt",
     "mitten im Leben", "unter den Sternen", "auf eigene Kosten", "ich will mehr",
     "keine falsche Hoffnung", "unter Druck", "mit einem Blick", "kein Weg zurück")
+# Performed readings for the rap inventory, not native brand pronunciations.
+RAP_READINGS = {"pirelli zero":"piˈrɛli ˈziːro", "michelin pilot":"miʃɛˈliːn piˈloːt"}
 FOREIGN = {
+    **RAP_READINGS, "michellin pilot":RAP_READINGS["michelin pilot"],
     "benzema": "bɛnˈzeːma", "karim benzema": "kaʁim bɛnˈzeːma",
     "pokerface": "ˈpoːkɐˌfɛɪ̯s", "ferrari": "feˈraːri", "blue ferrari": "bluː feˈraːri",
     "ronaldo": "ʁoˈnaldu", "messi": "ˈmesi", "bellingham": "ˈbɛlɪŋəm",
@@ -97,6 +100,34 @@ def near_key(t):
         first = "AE"
     return "|".join([first, *("R" if x in ("r", "ʁ", "ɾ") else "S" if x in ("s", "z") else x for x in p[1:])])
 
+
+def vowel_chain(ipa):
+    """One symbol per nucleus. Preserve diphthongs as single distinct beats."""
+    result=[]
+    for p in phones(ipa):
+        if vowel(p):
+            result.append(p[0].translate(str.maketrans("ɑɒɛɪʊɔœʏ", "aaeiuoøy")))
+        elif "̯" in p and result:
+            pair=result[-1]+p[0]
+            result[-1]={"aɪ":"I","ai":"I","aʊ":"U","au":"U","oɪ":"Y","oy":"Y"}.get(pair,result[-1])
+        elif "̩" in p:
+            result.append("ə")
+    return "".join(result)
+
+def matching_end(a,b):
+    count=0
+    for x,y in zip(reversed(a),reversed(b)):
+        if x!=y: break
+        count+=1
+    return count
+
+def rank_endings(ipa,rows):
+    target=vowel_chain(ipa)
+    if not target:return rows
+    def key(row):
+        chain=vowel_chain(row.get("ipa") or "")
+        return (-matching_end(target,chain),row.get("strength")!="stark",abs(len(target)-len(chain)))
+    return sorted(rows,key=key)
 
 def rhythm_key(t):
     if not t: return ""
@@ -223,6 +254,8 @@ def build(ipa_file, frequency_file, output, dictionary_file, morphology_file=Non
         for word,ipa in EDITORIAL_WORDS.items():
             k=tail(ipa)
             db.execute("INSERT OR IGNORE INTO lex VALUES(?,?,?,?,?,?,?,?,?,?)",(word,word.casefold(),ipa,k,near_key(k),rhythm_key(k),40000,coarse_key(k),"Nomen",word))
+        db.create_function("reverse_vowels",1,lambda ipa:vowel_chain(ipa)[::-1])
+        db.executescript("CREATE TABLE assonance AS SELECT rowid AS id,reverse_vowels(ipa) AS seq,rank FROM lex; CREATE INDEX vowel_suffix ON assonance(seq,rank);")
         db.executescript("CREATE INDEX lex_folded ON lex(folded,rank); CREATE INDEX lex_tail ON lex(tail,rank); CREATE INDEX lex_near ON lex(near,rank); CREATE INDEX lex_rhythm ON lex(rhythm,rank); CREATE INDEX lex_coarse ON lex(coarse,rank); CREATE INDEX pron_folded ON pron(folded,lang);")
 
 
@@ -511,6 +544,29 @@ def fallback_rhymes(query, variants, limit=12):
                 if len(out)>=limit:return out
     return out
 
+
+def ordered_assonances(query,ipa,limit=8):
+    seq=vowel_chain(ipa)[::-1]
+    if len(seq)<3 or not available():return []
+    seen={query.casefold(),query.split()[-1].casefold()}
+    result=[]
+    with closing(connect()) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='assonance'").fetchone():return []
+        for n in range(len(seq),2,-1):
+            prefix=seq[:n]
+            rows=db.execute("""SELECT word,ipa,categories FROM assonance a JOIN lex l ON l.rowid=a.id
+                WHERE seq>=? AND seq<? AND a.rank<100000 ORDER BY a.rank LIMIT 60""",(prefix,prefix+"\uffff"))
+            for word,sound,cats in rows:
+                k=word.casefold()
+                if k in seen or k in EXCLUDE or k in FUNCTION_WORDS:continue
+                seen.add(k)
+                row=candidate(word,sound,sound,categories=cats.split(",") if cats else None)
+                if not row:continue
+                row.update(kind="Slant Rhyme",strength="brauchbar",approximation=True,
+                           explanation=f"Assonanz: {n} passende Vokale vom Ende her, kein exakter Reim.")
+                result.append(row)
+                if len(result)>=limit:return result
+    return result
 
 def retrieve_variants(query, variants, source, limit=40):
     if source in ("inferred","variant"):limit=min(limit,25)
