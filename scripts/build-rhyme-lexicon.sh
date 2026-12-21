@@ -20,3 +20,8 @@ EOF
 )
 python3 "$root/rhyme_lexicon.py" "$work/ipa.txt" "$work/frequency.txt" "$work/index.sqlite" "$work/dictionary.dic" "$work/morphology.tsv" "$work/english.txt" "$work/nouns.csv"
 mv "$work/index.sqlite" "$root/rhyme-lexicon.sqlite"
+
+if [[ -n "${STUDIO_SOURCE_DIR:-}" ]]; then
+  mkdir -p "$STUDIO_SOURCE_DIR"
+  cp "$work"/{nouns.csv,morphology.tsv,dictionary.dic} "$STUDIO_SOURCE_DIR/"
+fi
