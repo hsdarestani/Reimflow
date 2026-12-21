@@ -14,4 +14,80 @@
 <section id="mehr"><h2>Mehr von Reimflow</h2><a class="btn" href="/">Comic-Version & Konto ↗</a><p>Für Flow-Training, Academy, Community und Beat-Marktplatz öffne die Comic-Version. Melde dich dort an, um Projekte im Studio zu laden.</p><p>Lokale Entwürfe und Herzen bleiben in diesem Browser. Die Offline-Suche nutzt den Klang des letzten bekannten Wortes. Online-KI und Kontozugriff erfordern Internet.</p><a href="/rhyme-lexicon-notice.txt">Wörterbuch · Quellen und Lizenzen ↗</a></section></main>
 <footer><span>Reimflow Studio</span><a href="/">Comic-Version ↗</a></footer><dialog id="sheet"><button onclick="this.parentNode.close()">Schließen ×</button><h2 id="caption"></h2><div id="items"></div></dialog>
 <script>for(let n=0;n<40;n++)wave.innerHTML+='<span style="height:'+(8+66*Math.abs(Math.sin(n*.27)*Math.cos(n*1.6)))+'px"></span>'</script>
-<script src="studio.js"></script><script src="mix.js"></script></html>
+<script src="studio.js"></script><script src="mix.js"></script>
+<style>
+body:has(#app:not([hidden])){background:#121215;padding:0;max-width:none;overflow:hidden;font-family:system-ui,sans-serif;--lime:#caf875}
+body:has(#app:not([hidden])) :is(header,footer){display:none}
+#app{margin:auto;max-width:660px;height:100dvh;padding:0 16px;position:relative;display:flex;flex-direction:column}
+#app section{margin:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:calc(112px + env(safe-area-inset-bottom));flex:1}
+#app h2{display:none}
+#bar{display:flex;justify-content:space-between;align-items:center;padding:18px 2px 16px;font-weight:720;font-size:21px;letter-spacing:-.7px}
+#bar a{display:flex;align-items:center;gap:4px;font-size:15px;letter-spacing:-.8px;color:#ddd}
+svg{display:block;width:21px;height:21px;flex-shrink:0}
+#bar svg{color:var(--lime)}
+#app nav{position:absolute;inset:auto 0 0;justify-content:space-evenly;padding:8px 6px calc(11px + env(safe-area-inset-bottom));background:#1b1b20f5;backdrop-filter:blur(20px);border-top:1px solid #33333a;gap:0}
+#app nav a{display:grid;justify-items:center;gap:4px;color:#a6a6b0;background:none;font-size:11px;font-weight:550;min-width:19%;padding:0}
+nav svg{box-sizing:content-box;padding:5px 14px;border-radius:20px}
+#app nav .active{color:var(--lime)}
+nav .active svg{background:#35402a}
+#app button,dialog button{font:550 14px system-ui}
+#app input,#app select,#app textarea{background:#212126;font:16px system-ui;padding:13px;border-radius:14px}
+#app select{font-size:13px;flex:1;min-width:0;padding:11px 6px}
+#app .row{gap:6px}
+#app .line,dialog .line{padding:0 5px 0 12px;min-height:53px;border-color:#323238;gap:0;font:13px system-ui;color:#93939f}
+.line:last-child{border:0}
+#app .line button,dialog .line button{padding:11px;color:#aaaab5;background:none}
+#app .line button:first-child,dialog .line button:first-child{padding-left:2px;color:white;font-size:15px;font-weight:550}
+#app .line button:last-child,dialog .line button:last-child{color:var(--lime)}
+#app .line .on svg,dialog .on svg{fill:#caf875;color:#caf875}
+#results,#list,#items{background:#1e1e23;border-radius:18px;overflow:hidden}
+#count{display:flex;justify-content:space-between;font:600 14px system-ui;color:#eee;margin:22px 2px 12px}
+#count small{font-weight:400;font-size:13px}
+#searchtools{position:sticky;top:0;background:#121215;z-index:1;padding-bottom:3px}
+#field{border-radius:15px;display:flex;align-items:center;background:#24242a;padding-left:14px;color:#9999a4}
+#field:focus-within{box-shadow:0 0 0 1px #99b665}
+#field #query{background:none;color:white;outline:none;margin:0;padding:13px 10px}
+#field button{background:none}
+#pills{display:flex;gap:7px;overflow:auto;scrollbar-width:none;padding-top:13px}
+#pills button{padding:8px 13px;border-radius:24px;white-space:nowrap;color:#c3c3cc;background:#232329;font-size:13px}
+#pills .sel,#app #show{color:#141618;background:var(--lime)}
+#app #verse{line-height:1.85;height:clamp(170px,36dvh,420px);resize:none}
+#app #titlebox{font-size:21px;background:none;padding:6px;font-weight:bold}
+#app #chips{scrollbar-width:none;margin:10px 0}
+#app #chips button{color:var(--lime);border-radius:24px}
+#app #controls{padding:8px 16px;background:#1e1e23;border-radius:18px;margin:14px 0}
+#app #controls input{display:block;padding:0}
+#app #mix label{font-size:14px}
+#app #moreStatus{display:block;margin:20px 0}
+#sheet{margin:auto auto 0;border:none;border-radius:26px 26px 0 0;width:min(100%,660px);background:#17171b;padding:16px 16px 36px}
+#sheet:before{content:'';display:block;margin:0 auto 15px;width:40px;height:4px;border-radius:4px;background:#505056}
+#sheet>button{float:right}#caption{font-size:19px;letter-spacing:-.4px}
+#list{margin-top:10px}#mehr{padding-top:18px}
+</style>
+<script>
+(()=>{
+const icon=(d)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'
+const searchIcon=icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6'),heartIcon=icon('M12 21 3.8 13C-2 6 6 0 12 6 18 0 26 6 20.2 13Z'),plus=icon('M12 5v14M5 12h14')
+let icons=[searchIcon,icon('M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4'),icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'),icon('M2 10v4M7 5v14M12 2v20M17 7v10M22 10v4'),icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z')]
+document.querySelectorAll('nav a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin',icons[i]))
+app.insertAdjacentHTML('afterbegin','<div id="bar"><span id="heading"></span><a href="./">'+icons[3]+'reimflow</a></div>')
+mehr.append($('status'));$('status').style.display='block'
+suche.insertAdjacentHTML('afterbegin','<div id="searchtools"><div id="field">'+searchIcon+'<button aria-label="Löschen" id="clearQ">'+icon('M6 6l12 12M18 6 6 18')+'</button></div><div id="pills"></div></div>')
+$('field').insertBefore(query,$('clearQ'));query.enterKeyHint='search'
+let chosen=0
+for(let [n,label] of ['Alle','1 Silbe','2 Silben','3 Silben','4+'].entries()){
+let el=button(label,()=>{chosen=n;for(let x of $('pills').children)x.classList.toggle('sel',x===el);draw()});if(!n)el.className='sel';$('pills').append(el)}
+$('clearQ').onclick=()=>{query.value='';query.focus();draw()}
+const oldRows=rows
+rows=function(out,a,insert=false,start=0){
+if(out===results&&!start){if(chosen)a=a.filter(r=>Math.min(4,r[2])===chosen)
+count.replaceChildren(document.createTextNode(query.value?'Reime auf „'+query.value.trim().split(/\s/).pop().slice(0,20)+'“':'Wort eingeben'));let num=document.createElement('small');num.textContent=a.length+' Treffer';count.append(num);suche.scrollTop=0}
+oldRows(out,a,insert,start)
+for(let d of out.querySelectorAll('.line')){let [word,h,p]=d.children;if(h.firstElementChild)continue;let on=h.textContent==='♥';h.classList.toggle('on',on);h.setAttribute('aria-pressed',on);h.setAttribute('aria-label','Favorit '+word.textContent);h.innerHTML=heartIcon;p.innerHTML=plus;p.setAttribute('aria-label',word.textContent+' einfügen')}
+}
+let oldRoute=route
+route=onhashchange=()=>{oldRoute();let panel=document.querySelector('main section:not([hidden])');if(panel)$('heading').textContent=panel.querySelector('h2').textContent}
+route()
+})()
+</script>
+</html>
