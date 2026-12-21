@@ -10,6 +10,8 @@ try {
   await page.goto(host+'/assets/studio/?theme=modern#suche')
   await page.waitForFunction(()=>words.length >= 400000)
   console.log('Studio words',await page.evaluate(()=>words.length))
+  assert.deepEqual(await page.locator(".rf-dedication-name").allTextContents(),["SadiQ","SadiQ"])
+  assert(await page.evaluate(()=>index.get("sadiq")[0]==="SadiQ" && matches("SadiQ").length===matches("sadiq").length))
   const editorialCoverage = ['Sadiq','Karim','Ronaldo','Jude Bellingham','Haaland','Digga','Brudi','Wallah','Inshallah','flexen','Disstrack','Straßenrap','Dior','BMW','SSIO','Bushido','Kollegah','MoTrip','Shindy','Eko Fresh','Haftbefehl','Miami Yacine','Punchline','Doubletime','Gucci','Lamborghini','iPhone','Habibi','Kylian Mbappé','Lamine Yamal','TikTok','Deutschrap']
   assert.deepEqual(await page.evaluate(terms=>terms.filter(w=>!index.has(w.toLowerCase())),editorialCoverage),[])
   for(const word of ['Sadiq','Karim','Ronaldo','Jude Bellingham','Haaland','Benzema']) {
