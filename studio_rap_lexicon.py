@@ -53,6 +53,7 @@ def extend(path, groups, inventory, phonemize, tail, syllables):
     for key, (word,category,voice) in terms.items():
         i = by_word.get(key)
         prev = rows[i] if i is not None else None
+        if prev is not None and key == "sadiq": prev[0] = "SadiQ"
         # Dictionary evidence wins over editorial inference.
         if prev is not None and not (len(prev)>3 and prev[3]):
             preserved += 1
