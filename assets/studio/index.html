@@ -75,7 +75,7 @@ app.insertAdjacentHTML('afterbegin','<div id="bar"><span id="heading"></span><a 
 mehr.append($('status'));$('status').style.display='block'
 suche.insertAdjacentHTML('afterbegin','<div id="searchtools"><div id="field">'+searchIcon+'<button aria-label="Löschen" id="clearQ">'+icon('M6 6l12 12M18 6 6 18')+'</button></div><div id="pills"></div></div>')
 $('field').insertBefore(query,$('clearQ'));query.enterKeyHint='search'
-let chosen=0
+let chosen=0;window.studioSilben=()=>chosen
 for(let [n,label] of ['Alle','1 Silbe','2 Silben','3 Silben','4+'].entries()){
 let el=button(label,()=>{chosen=n;for(let x of $('pills').children)x.classList.toggle('sel',x===el);draw()});if(!n)el.className='sel';$('pills').append(el)}
 $('clearQ').onclick=()=>{query.value='';query.focus();draw()}
@@ -175,24 +175,59 @@ $('backTool').onclick=()=>location.hash='mehr';addEventListener('hashchange',too
 </style>
 <script>
 (()=>{
+const cache=new Map(),key=()=>query.value.trim().normalize('NFC')
+let active=key(),pending=false,dataRows=[],notice='',controller
+function paint(){
+const chosen=window.studioSilben(),local=matches(active),known=new Set(local.map(r=>lower(r[0])))
+const extra=dataRows.filter(x=>x.word&&!known.has(lower(x.word))).map(x=>[x.word,null,Number(x.syllables)||x.word.split(/\s+/).reduce((n,w)=>n+syll(w),0)]).filter(r=>!chosen||Math.min(4,r[2])===chosen)
+const localHits=local.some(r=>!chosen||Math.min(4,r[2])===chosen)
+out.replaceChildren();if(extra.length)rows(out,extra)
+box.hidden=!notice&&!dataRows.length
+msg.textContent=notice+(extra.length?' · '+extra.length+' weitere Vorschläge':dataRows.length&&!pending?' · Keine weiteren Treffer für diese Auswahl':'')
+count.hidden=results.hidden=!!extra.length&&!localHits
+count.style.display=count.hidden?'none':''
+if(!localHits&&!extra.length&&active&&!chosen)results.textContent=pending?'Suche läuft …':'Kein direkter Treffer. Mit KI nach Klang suchen.'
+if(local.length&&local[0].approx)count.firstChild.textContent='Klangideen · '+active
+}
+const base=matches
+matches=w=>{
+let direct=base(w),last=lower(w.trim().split(/\s+/).pop())
+if(direct.length||index.has(last))return direct
+let anchor=[[/((?:r|s|d|l|t|h)im|eem)$/,'intim'],[/ema$/,'thema'],[/ano$/,'piano'],[/ino$/,'kino'],[/ion$/,'mission'],[/ell$/,'schnell'],[/ette$/,'kette'],[/ier$/,'tier'],[/acht$/,'nacht'],[/ein$/,'stein'],[/anz$/,'tanz'],[/au$/,'blau'],[/ei$/,'frei'],[/ung$/,'zeitung'],[/icht$/,'licht'],[/or$/,'tor'],[/and$/,'land'],[/uss$/,'fluss'],[/alt$/,'kalt'],[/all$/,'ball']].find(([pattern])=>last.length>=4&&pattern.test(last))?.[1]
+if(typeof anchor!=='string')return direct
+let seed=index.get(anchor)||(anchor==='intim'?index.get('team'):anchor==='thema'?index.get('schema'):null)
+if(!seed)return direct
+return (groups.get(seed[1])||[]).map(r=>Object.assign([...r],{approx:true}))
+}
 const ask=button('✦ KI',async()=>{
-const q=query.value.trim();if(!q){query.focus();return}
-const current=++seq;ask.disabled=true;box.hidden=false;out.replaceChildren();msg.textContent='KI sucht weitere Reime …'
+const q=key();if(!q){query.focus();return}
+if(cache.has(q)){dataRows=cache.get(q);notice='KI · '+q;paint();return}
+const current=++seq;controller=new AbortController();let signal=controller.signal
+pending=true;ask.disabled=true;notice='KI sucht weitere Reime …';paint()
+let timer=setTimeout(()=>controllerLocal.abort(),95000),controllerLocal=controller
 try{
-let r=await fetch('/api/rhymes',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,category:'Alle',syllables:'Alle',studio_ai:true}),signal:AbortSignal.timeout(45000)}),data=await r.json(),job=data.job_id
-for(let n=0;r.status===202&&n<90;n++){await new Promise(ok=>setTimeout(ok,900));if(seq!==current)return;r=await fetch('/api/rhymes/jobs/'+encodeURIComponent(job),{cache:'no-store',signal:AbortSignal.timeout(12000)});data=await r.json()}
-if(seq!==current)return
+let r=await fetch('/api/rhymes',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,category:'Alle',syllables:'Alle',studio_ai:true}),signal}),data=await r.json(),job=data.job_id
+if(seq!==current||key()!==q)return
+if(data.partial?.rhymes?.length){dataRows=data.partial.rhymes;notice='Erste Treffer · KI prüft weiter';paint()}
+for(let n=0;r.status===202&&n<110;n++){
+await new Promise(ok=>setTimeout(ok,n<4?450:850))
+if(seq!==current||key()!==q)return
+r=await fetch('/api/rhymes/jobs/'+encodeURIComponent(job),{cache:'no-store',signal});data=await r.json()
+}
+if(seq!==current||key()!==q)return
 if(!r.ok||r.status===202)throw Error()
-const local=new Set(matches(q).map(x=>lower(x[0])))
-let extra=(data.rhymes||[]).filter(x=>x.word&&!local.has(lower(x.word))).map(x=>[x.word,null,x.syllables||syll(x.word)])
-msg.textContent=extra.length?'Weitere Vorschläge · '+extra.length:'Keine weiteren geprüften Treffer.'
-if(extra.length)rows(out,extra)
-}catch{if(seq===current)msg.textContent='KI gerade nicht erreichbar. Die lokale Suche bleibt verfügbar.'}finally{if(seq===current)ask.disabled=false}
+dataRows=data.rhymes||[];notice=dataRows.length?'KI · '+q:'Keine weiteren geprüften Treffer.'
+if(dataRows.length){if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(q,dataRows)}
+}catch{if(seq===current)notice='KI gerade nicht erreichbar.'}finally{clearTimeout(timer);if(seq===current){pending=false;ask.disabled=false;paint()}}
 })
 ask.id='askKI';ask.title='Weitere Reime mit KI suchen';$('field').append(ask)
 let seq=0,box=document.createElement('div'),msg=document.createElement('div'),out=document.createElement('div')
 box.id='aiBox';msg.id='aiMsg';msg.setAttribute('role','status');box.hidden=true;box.append(msg,out);$('searchtools').after(box)
-const originalDraw=draw;draw=()=>{seq++;box.hidden=true;ask.disabled=false;originalDraw()}
+const originalDraw=draw;draw=()=>{
+if(active!==key()){active=key();seq++;controller?.abort();pending=false;ask.disabled=false;dataRows=[];notice='';box.hidden=true;out.replaceChildren()}
+originalDraw();if(!suche.hidden)paint()
+}
+query.oninput=()=>draw();draw()
 $('status').insertAdjacentHTML('beforebegin','<p>≈ bedeutet geschätzte Aussprache. Der Wortschatz enthält auch gebeugte Formen.</p>')
 })()
 </script></html>
