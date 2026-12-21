@@ -149,6 +149,18 @@ let f=document.createElement('iframe');f.title=v[0];f.src='/';f.allow='microphon
 let d=f.contentDocument,w=f.contentWindow
 if(typeof w.go!=='function')throw Error()
 let css=d.createElement('style');css.textContent='.mobile-nav,.desktop-nav,body>header,.site-header{display:none!important}';d.head.append(css)
+function cleanLabels(){
+const walker=d.createTreeWalker(d.body,4)
+while(walker.nextNode()){
+const node=walker.currentNode,el=node.parentElement
+if(!el||el.closest('script,style,textarea,pre,code,[contenteditable],#communityFeed,.ec-work,.ec-market-grid,.ec-course-grid,blockquote'))continue
+if(!el.closest('button,nav,label,.kicker,.rap-info-item,.tiny-note,.flow-info,.flow-privacy,[role="tab"],.ec-btn')&&!el.matches('h1,h2,h3'))continue
+const next=node.data.replace(/[↗↘→←↑↓➜⟶➝]/gu,'').replace(/([a-zäöüA-ZÄÖÜß])[-–—](?=[a-zäöüA-ZÄÖÜß])/gu,'$1 ').replace(/ [–—-] /gu,' · ')
+if(next!==node.data)node.data=next
+}}
+let queued=false
+new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;cleanLabels()})}}).observe(d.body,{subtree:true,childList:true})
+cleanLabels()
 w.go(k==='analyse'?'flow':k);if(k==='analyse')d.getElementById('flowShowRap').click()
 $('loading').textContent=''
 }catch{$('loading').textContent='Bereich konnte nicht geladen werden.'}}
