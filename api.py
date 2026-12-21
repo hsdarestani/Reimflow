@@ -18,7 +18,7 @@ QUALITY_MODEL=os.getenv("RHYME_REVIEW_MODEL","gpt-5.6-terra").strip()
 RHYME_REASONING_EFFORT=os.getenv("REIMFLOW_RHYME_EFFORT","low").strip()
 RHYME_SERVICE_TIER=os.getenv("REIMFLOW_RHYME_SERVICE_TIER","default").strip().lower()
 if RHYME_SERVICE_TIER not in ("default","fast"): RHYME_SERVICE_TIER="default"
-RHYME_PIPELINE_REVISION="2026-12-03-generalized-phonetics-v4.3-quality-first"
+RHYME_PIPELINE_REVISION="2026-12-22-ipa-v5"
 if RHYME_REASONING_EFFORT not in {"low","medium","high"}: RHYME_REASONING_EFFORT="low"
 DB_PATH=os.getenv("REIMFLOW_DB","/var/lib/reimflow/reimflow.sqlite3")
 _rhyme_jobs=rhyme_jobs.Manager(max_jobs=12,max_workers=3,ttl=900)
@@ -563,11 +563,25 @@ class Handler(BaseHTTPRequestHandler):
                     "feedback":[[p.get("word"),p.get("positive"),p.get("negative")] for p in lyric_context.get("feedback",[])[:3]],
                     "phonetic_patterns":phonetic_patterns[:3],"rap_techniques":techniques},ensure_ascii=False)
 
+            # Shared by regular, hybrid, phrase and recovery generation.
+            hypotheses=list(dict.fromkeys((*variants,*recovery_ipas)))[:3]
+            if not hypotheses:
+                guess=rhyme_lexicon.g2p.phonemize(query)
+                if guess: hypotheses=[guess]
+            ipa_context={
+                "pronunciation_hypotheses":hypotheses,
+                "ipa_source":pron_source if variants else ("inferred" if hypotheses else "unknown"),
+                "end_word_ipa":anchor_ipa,
+                "candidate_ipa":[[r["word"],r["ipa"]] for r in local_rows[:15] if r.get("ipa")],
+            }
+            user_text=json.dumps({**json.loads(user_text),**ipa_context},ensure_ascii=False)
+            ipa_rule=" Vergleiche jeden Kandidaten nach IPA ab dem betonten Vokal einschließlich aller Folgesilben. Bei fehlender IPA zuerst Aussprache schätzen. Varianten sind Hypothesen. Keine reinen Schriftreime."
+
             def generate(job_id):
                 try:
                     started=time.monotonic()
                     raw,model=call_openai(user_text,PHRASE_SCHEMA if targeted else HYBRID_SCHEMA if hybrid else RHYME_SCHEMA,
-                        "reimflow_phrase_candidates" if targeted else "reimflow_hybrid_candidates" if hybrid else "reimflow_quality_candidates",PHRASE_PROMPT if targeted else HYBRID_PROMPT if hybrid else DEVELOPER_PROMPT+"\n"+STYLE_CONTEXT_RULES,
+                        "reimflow_phrase_candidates" if targeted else "reimflow_hybrid_candidates" if hybrid else "reimflow_quality_candidates",(PHRASE_PROMPT if targeted else HYBRID_PROMPT if hybrid else DEVELOPER_PROMPT+"\n"+STYLE_CONTEXT_RULES)+ipa_rule,
                         models=[PRIMARY_MODEL] if hybrid else None,
                         effort="none" if hybrid else RHYME_REASONING_EFFORT,timeout=12 if hybrid else 65,max_output_tokens=550 if targeted else 900 if hybrid else 4300,
                         service_tier="default" if hybrid else RHYME_SERVICE_TIER)
@@ -623,12 +637,11 @@ class Handler(BaseHTTPRequestHandler):
                         # The same lexical and independent review gates still apply.
                         try:
                             _rhyme_jobs.stage(job_id,"generation")
-                            recovery_input=json.dumps({"query":query,"known_ipa":known_ipa,
-                                "pronunciation_hypotheses":list(dict.fromkeys((*variants,*recovery_ipas)))[:3],
+                            recovery_input=json.dumps({"query":query,"known_ipa":known_ipa,**ipa_context,
                                 "rejected":[r["word"] for r in raw["rhymes"]],
                                 "phonetic_patterns":phonetic_patterns,"rap_techniques":techniques},ensure_ascii=False)
                             retry,model=call_openai(recovery_input,HYBRID_SCHEMA,"reimflow_hybrid_candidates",
-                                HYBRID_PROMPT+" Zweiter Versuch: andere natürliche Kandidaten, insbesondere hörbare mehrsilbige Slant-Reime über Wortgrenzen; keine abgelehnten Kandidaten wiederholen. Keine bloßen Endbuchstaben, keine Kunstwörter. Lieber null als falsch.",
+                                HYBRID_PROMPT+ipa_rule+" Zweiter Versuch: andere natürliche Kandidaten, insbesondere hörbare mehrsilbige Slant-Reime über Wortgrenzen; keine abgelehnten Kandidaten wiederholen. Keine bloßen Endbuchstaben, keine Kunstwörter. Lieber null als falsch.",
                                 models=[PRIMARY_MODEL],effort="low",timeout=12,max_output_tokens=900,service_tier="default")
                             retry_ipa=known_ipa or str(retry.get("ipa",""))[:120]
                             rejected={r["word"].casefold() for r in raw["rhymes"]}
