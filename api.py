@@ -18,7 +18,7 @@ QUALITY_MODEL=os.getenv("RHYME_REVIEW_MODEL","gpt-5.6-terra").strip()
 RHYME_REASONING_EFFORT=os.getenv("REIMFLOW_RHYME_EFFORT","low").strip()
 RHYME_SERVICE_TIER=os.getenv("REIMFLOW_RHYME_SERVICE_TIER","default").strip().lower()
 if RHYME_SERVICE_TIER not in ("default","fast"): RHYME_SERVICE_TIER="default"
-RHYME_PIPELINE_REVISION="2026-12-22-ipa-v5"
+RHYME_PIPELINE_REVISION="2026-12-22-ipa-v6"
 if RHYME_REASONING_EFFORT not in {"low","medium","high"}: RHYME_REASONING_EFFORT="low"
 DB_PATH=os.getenv("REIMFLOW_DB","/var/lib/reimflow/reimflow.sqlite3")
 _rhyme_jobs=rhyme_jobs.Manager(max_jobs=12,max_workers=3,ttl=900)
@@ -383,6 +383,9 @@ def hybrid_candidates(query, raw, known_ipa):
         lexical_ipa=rhyme_lexicon.lexical_phrase_ipa(word)
         if not lexical_ipa: continue
         row=rhyme_lexicon.candidate(word,lexical_ipa.split()[-1],anchor,"Sonstiges")
+        if not row and rhyme_lexicon.matching_end(rhyme_lexicon.vowel_chain(target),rhyme_lexicon.vowel_chain(lexical_ipa))>=3:
+            row=rhyme_lexicon.candidate(word,lexical_ipa.split()[-1],lexical_ipa.split()[-1],"Sonstiges")
+            if row:row.update(strength="brauchbar",scope="phrase_variation",explanation="Assonanz über mehrere Silben vom Ende her.")
         if not row and (rhyme_lexicon.full_phrase_match(target,lexical_ipa) or rhyme_lexicon.cross_boundary_match(target,lexical_ipa)):
             row=rhyme_lexicon.candidate(word,lexical_ipa.split()[-1],lexical_ipa.split()[-1],"Sonstiges")
             if row:row.update(strength="brauchbar",scope="full_phrase",explanation="Lautfolge über Wortgrenzen ähnlich; kein exakter Endwortreim.")
@@ -391,13 +394,14 @@ def hybrid_candidates(query, raw, known_ipa):
         uncertain.append(row)
     return local,uncertain
 
-def merge_candidates(*groups):
+def merge_candidates(*groups,target=""):
     out=[]; seen=set()
     for group in groups:
         for row in group:
             folded=row["word"].casefold()
             if folded not in seen:
                 seen.add(folded); out.append(row)
+    if target:return rhyme_lexicon.rank_endings(target,out)[:50]
     return sorted(out,key=lambda r:r.get("strength")!="stark")[:50]
 
 class Handler(BaseHTTPRequestHandler):
@@ -500,12 +504,16 @@ class Handler(BaseHTTPRequestHandler):
                 for row in local_phrases:row["strength"]="brauchbar"
             if hybrid and known_ipa and pron_source not in ("inferred","variant"):
                 local_phrases+=rhyme_lexicon.constructed_phrases(query,known_ipa,local_rows)
-            if local_phrases:local_rows=merge_candidates(local_rows,local_phrases)
+            if local_phrases:local_rows=merge_candidates(local_rows,local_phrases,target=known_ipa)
+            if hybrid and known_ipa:
+                extra_vowels=rhyme_lexicon.ordered_assonances(query,known_ipa)
+                seen_words={r["word"].casefold() for r in local_rows}
+                local_rows=rhyme_lexicon.rank_endings(known_ipa,local_rows+[r for r in extra_vowels if r["word"].casefold() not in seen_words])[:50]
             fallback=[]
             # Always try genuine dictionary-backed sound approximations before
             # spending multiple model calls on an otherwise empty search.
             if hybrid and not local_rows and variants:
-                fallback=rhyme_lexicon.fallback_rhymes(query,variants)
+                fallback=rhyme_lexicon.rank_endings(known_ipa,rhyme_lexicon.fallback_rhymes(query,variants))
                 if not studio_ai and fallback and not all(r.get('sound_idea') for r in fallback):
                     result=local_result(query,known_ipa,fallback,context_revision)
                     result["quality_method"]="dictionary_sound_approximation"
@@ -570,12 +578,13 @@ class Handler(BaseHTTPRequestHandler):
                 if guess: hypotheses=[guess]
             ipa_context={
                 "pronunciation_hypotheses":hypotheses,
+                "vowels_from_end":[rhyme_lexicon.vowel_chain(h)[::-1] for h in hypotheses],
                 "ipa_source":pron_source if variants else ("inferred" if hypotheses else "unknown"),
                 "end_word_ipa":anchor_ipa,
                 "candidate_ipa":[[r["word"],r["ipa"]] for r in local_rows[:15] if r.get("ipa")],
             }
             user_text=json.dumps({**json.loads(user_text),**ipa_context},ensure_ascii=False)
-            ipa_rule=" Vergleiche jeden Kandidaten nach IPA ab dem betonten Vokal einschließlich aller Folgesilben. Bei fehlender IPA zuerst Aussprache schätzen. Varianten sind Hypothesen. Keine reinen Schriftreime."
+            ipa_rule=" Vergleiche die Vokale silbenweise von hinten über Wortgrenzen hinweg. Die letzten Silben müssen passen. Bevorzuge die längste ununterbrochene Übereinstimmung vom Ende. Assonanzen sind keine perfekten Reime. Vergleiche jeden Kandidaten nach IPA ab dem betonten Vokal einschließlich aller Folgesilben. Bei fehlender IPA zuerst Aussprache schätzen. Varianten sind Hypothesen. Keine reinen Schriftreime."
 
             def generate(job_id):
                 try:
@@ -625,7 +634,7 @@ class Handler(BaseHTTPRequestHandler):
                                 # End-word evidence alone cannot establish a full-phrase rhyme.
                                 r["scope"]="phrase_variation"
                             elif r.get("scope")=="end_word":r["scope"]="phrase_variation"
-                        data["rhymes"]=merge_candidates(local_rows,direct,data["rhymes"])
+                        data["rhymes"]=merge_candidates(local_rows,direct,data["rhymes"],target=known_ipa)
                         if pron_source=="inferred":
                             for r in data["rhymes"]:
                                 r["strength"]="brauchbar"
@@ -669,6 +678,7 @@ class Handler(BaseHTTPRequestHandler):
                     if hybrid and not data["rhymes"] and fallback:
                         data["rhymes"]=fallback
                         data["analysis"]["note"]+=" Nur Klangideen; keine bestätigten Reime."
+                    data["rhymes"]=rhyme_lexicon.rank_endings(known_ipa or raw.get("analysis",{}).get("ipa",""),data["rhymes"])
                     review_ms=round((time.monotonic()-started)*1000)-generation_ms
                     # Never cache suggestions without independent phonetic review.
                     result={"ok":True,"engine":"ai_phonetic","model":model,
