@@ -478,6 +478,8 @@ class Handler(BaseHTTPRequestHandler):
             hybrid=rhyme_lexicon.available()
             key=hashlib.sha256((("rhymes|hybrid-v1|"+query) if hybrid else ("rhymes|de-only-query-v2|"+query.casefold())).encode()).hexdigest()
             context_revision=style_intelligence.revision(DB_PATH,query)+"|"+RHYME_PIPELINE_REVISION
+            studio_ai=body.get("studio_ai") is True
+            if studio_ai: key=hashlib.sha256(("studio-ai|"+key).encode()).hexdigest()
             cached=cache_get(key)
             if cached and cached.get("context_revision")!=context_revision:
                 cached=None
@@ -504,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
             # spending multiple model calls on an otherwise empty search.
             if hybrid and not local_rows and variants:
                 fallback=rhyme_lexicon.fallback_rhymes(query,variants)
-                if fallback and not all(r.get('sound_idea') for r in fallback):
+                if not studio_ai and fallback and not all(r.get('sound_idea') for r in fallback):
                     result=local_result(query,known_ipa,fallback,context_revision)
                     result["quality_method"]="dictionary_sound_approximation"
                     result["analysis"]["note"]+=" Keine strengen Reime gefunden; freie Assonanzen oder Reime mit verschobener Betonung. Nur als Rap-Klangideen verwenden."
@@ -519,19 +521,19 @@ class Handler(BaseHTTPRequestHandler):
             targeted=bool(hybrid and known_ipa and local_rows and " " in query)
             # Complete a sufficiently diverse, already verified phrase search locally.
             # An optional reviewer must not delay a useful result set merely to add variants.
-            if preview and targeted and len(local_rows)>=10 and len({r['word'].split()[-1].casefold() for r in local_phrases})>=3:
+            if not studio_ai and preview and targeted and len(local_rows)>=10 and len({r['word'].split()[-1].casefold() for r in local_phrases})>=3:
                 cache_put(key,preview);self.send_json(200,preview);return
             # Uncertain pronunciations are explicitly labelled. Do not spend two
             # upstream calls to repeat an already usable local phonetic hypothesis.
-            if preview and pron_source in ("inferred","variant") and len(local_rows)>=5:
+            if not studio_ai and preview and pron_source in ("inferred","variant") and len(local_rows)>=5:
                 cache_put(key,preview);self.send_json(200,preview);return
-            if preview and (' ' not in query and (strong>=6 or len(local_rows)>=12) and (query.casefold() not in rhyme_lexicon.FOREIGN or query.casefold()=="pokerface")):
+            if not studio_ai and preview and (' ' not in query and (strong>=6 or len(local_rows)>=12) and (query.casefold() not in rhyme_lexicon.FOREIGN or query.casefold()=="pokerface")):
                 cache_put(key,preview); self.send_json(200,preview); return
             if fallback and not preview and (_quota_unavailable() or not OPENAI_API_KEY):
                 result=local_result(query,known_ipa,fallback,context_revision)
                 result["analysis"]["note"]+=" Nur Klangideen; keine bestätigten Reime."
                 self.send_json(200,result);return
-            if preview and (_quota_unavailable() or not OPENAI_API_KEY):
+            if not studio_ai and preview and (_quota_unavailable() or not OPENAI_API_KEY):
                 self.send_json(200,preview); return
             if _quota_unavailable():
                 self.send_json(503,{"error":"AI_UNAVAILABLE","message":"Die Reimsuche ist momentan nicht erreichbar. Bitte später erneut versuchen."}); return
