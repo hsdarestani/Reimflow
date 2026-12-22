@@ -196,19 +196,6 @@ $('backTool').onclick=()=>location.hash='mehr';addEventListener('hashchange',too
 (()=>{
 const cache=new Map(),key=()=>query.value.trim().normalize('NFC')
 let active=key(),pending=false,dataRows=[],notice='',controller
-function ideas(q){
- const w=lower(q).match(/\p{L}+/gu)?.pop()
- if(!w||w.length<3)return []
- const tail=w.slice(-2),vowels=x=>x.replace(/[^aeiouäöüy]/g,'').slice(-2),v=vowels(w),hits=[]
- for(const [k,r] of index){
-  if(k===w||!k.endsWith(tail))continue
-  let n=2
-  while(n<Math.min(k.length,w.length)&&k.at(-1-n)===w.at(-1-n))n++
-  if(n<3&&(v.length<2||vowels(k)!==v))continue
-  hits.push({word:r[0],syllables:r[2],score:n*4+(vowels(k)===v?5:0)-Math.abs(k.length-w.length)})
- }
- return hits.sort((a,b)=>b.score-a.score).slice(0,10)
-}
 function paint(){
 const chosen=window.studioSilben(),local=matches(active),known=new Set(local.map(r=>lower(r[0])))
 const extra=dataRows.filter(x=>x.word&&!known.has(lower(x.word))).map(x=>[x.word,null,Number(x.syllables)||x.word.split(/\s+/).reduce((n,w)=>n+syll(w),0)]).filter(r=>!chosen||Math.min(4,r[2])===chosen)
@@ -240,21 +227,56 @@ let dismissed='',multi=false
 const base=matches
 // Group ids represent complete stressed IPA tails. Slant links are built
 // with the server's near_key and never inferred from written endings.
+const vowelBuckets=new Map()
+function endingLength(a,b){
+ let n=0
+ while(n<Math.min(a.length,b.length)&&a[a.length-1-n]===b[b.length-1-n])n++
+ return n
+}
+function sequenceFor(input){
+ if(index.has(input))return index.get(input)[5]||''
+ // Unknown words interrupt a contiguous match, never skip across them.
+ let chain=''
+ for(const token of input.split(/\s+/))chain=index.get(token)?.[5]?chain+index.get(token)[5]:''
+ return chain
+}
+function byEnding(target,list){
+ return list.sort((a,b)=>endingLength(target,b[5]||'')-endingLength(target,a[5]||'')||
+   Number(!!a.approx)-Number(!!b.approx)||Math.abs(target.length-a[2])-Math.abs(target.length-b[2]))
+}
 matches=w=>{
- const direct=base(w)
- const input=lower(w.trim())
- const source=index.get(input)||index.get(lower(input.match(/[\p{L}]+(?=[^\p{L}]*$)/u)?.[0]||''))
- if(!source)return direct
- const result=direct.map(r=>r[3]?Object.assign([...r],{approx:true}):r)
- const links=window.rfNearIPA?.[source[1]]||[]
+ const input=lower(w.trim()).replace(/\s+/g,' ').replace(/[^\p{L}\d]+$/u,'').replace(/\bmichellin\b/g,'michelin')
+ const source=index.get(input)||index.get(input.split(' ').pop())
+ if(!source)return []
+ const target=sequenceFor(input)
+ const result=base(input).map(r=>r[3]?Object.assign([...r],{approx:true}):r)
+ const seen=new Set([source[0],...result.map(r=>r[0])])
+ function add(r){
+   if(seen.has(r[0]))return
+   seen.add(r[0])
+   const item=Object.assign([...r],{approx:true})
+   item[3]=1
+   result.push(item)
+ }
  let added=0
- for(const id of links){
+ outer:for(const id of window.rfNearIPA?.[source[1]]||[]){
    for(const r of groups.get(id)||[]){
-     result.push(Object.assign([...r],{approx:true}))
-     if(++added===30)return result
+     add(r)
+     if(++added===30)break outer
    }
  }
- return result
+ if(target.length>=3){
+   if(!vowelBuckets.size)for(const r of words){
+     if(!r[5]||r[5].length<3)continue
+     const key=r[5].slice(-3)
+     if(!vowelBuckets.has(key))vowelBuckets.set(key,[])
+     vowelBuckets.get(key).push(r)
+   }
+   const pool=vowelBuckets.get(target.slice(-3))||[]
+   const best=byEnding(target,pool.filter(r=>!seen.has(r[0])))
+   best.slice(0,30).forEach(add)
+ }
+ return byEnding(target,result)
 }
 const ask=button('✦ KI',async()=>{
 const q=key();if(!q){query.focus();return}
@@ -262,11 +284,6 @@ if(cache.has(q)){dataRows=cache.get(q);notice='KI · '+q;paint();return}
 if(pending)return
 const current=++seq;controller=new AbortController();let signal=controller.signal
 pending=true;ask.disabled=true;notice='KI sucht weitere Reime …';paint()
-setTimeout(()=>{
- if(seq!==current||!pending||dataRows.length||matches(q).length)return
- dataRows=ideas(q)
- if(dataRows.length){notice='Lokale Klangideen · KI sucht weiter';paint()}
-},0)
 let timer=setTimeout(()=>controllerLocal.abort(),95000),controllerLocal=controller
 try{
 let r=await fetch('/api/rhymes',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:q,category:'Alle',syllables:'Alle',studio_ai:true}),signal}),data=await r.json(),job=data.job_id
@@ -310,10 +327,13 @@ const simple=matches
 matches=w=>{
  const list=simple(w)
  if(!multi||suche.hidden)return list
- return list.map(r=>{
+ const target=sequenceFor(lower(w.trim()).replace(/\bmichellin\b/g,'michelin'))
+ const phrases=list.map(r=>{
+ if(r[0].includes(' '))return r
  const prefix=({__proto__:null,team:'im',saldo:'mein',kommando:'auf mein',berlin:'in',kamin:'am',termin:'ein',medizin:'wie',kino:'im',thema:'zum',stream:'im',schema:'nach',piano:'am',ballon:'im',balkon:'am',beton:'aus',extrem:'so',intim:'ganz'})[lower(r[0])]||(/^[A-ZÄÖÜ]/.test(r[0])?'wie':'so')
- return Object.assign([prefix+' '+r[0],null,r[2]+prefix.split(' ').reduce((n,x)=>n+syll(x),0)],{approx:true})
+ return Object.assign([prefix+' '+r[0],null,r[2]+prefix.split(' ').reduce((n,x)=>n+syll(x),0),1,null,sequenceFor(prefix)+(r[5]||'')],{approx:true})
  })
+ return byEnding(target,phrases)
 }
 for(const a of document.querySelectorAll('#app nav a')){
  const label=a.textContent;a.setAttribute('aria-label',label);a.lastChild.replaceWith(Object.assign(document.createElement('span'),{textContent:label}))
