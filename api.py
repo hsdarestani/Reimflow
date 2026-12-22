@@ -421,6 +421,9 @@ class Handler(BaseHTTPRequestHandler):
         if length<=0 or length>32768: raise ValueError()
         return json.loads(self.rfile.read(length).decode())
     def do_GET(self):
+        if self.path=="/api/arena":
+            import arena
+            return arena.handle(self,DB_PATH)
         if platform_api.handle(self): return
         # Diagnostic/status links may gain a trailing slash or benign query
         # parameters when opened from mobile in-app browsers.
@@ -444,6 +447,9 @@ class Handler(BaseHTTPRequestHandler):
         if platform_api.handle(self): return
         ip=self.headers.get("X-Real-IP") or self.client_address[0]
         if not client_allowed(ip): self.send_json(429,{"error":"RATE_LIMIT","message":"Zu viele Anfragen. Bitte kurz warten."}); return
+        if self.path=="/api/arena":
+            import arena
+            return arena.handle(self,DB_PATH)
         if self.path=="/api/flow/analyze":
             # Explicit voice-upload endpoint: no saving of audio, transcript or derived metrics.
             if not OPENAI_API_KEY:
