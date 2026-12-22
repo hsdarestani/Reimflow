@@ -113,11 +113,21 @@ function extras(rank){
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e})
 if('serviceWorker' in navigator&&location.hostname==='sadiq.smarbiz.sbs')navigator.serviceWorker.register('/arena-sw.js',{scope:'/'}).catch(()=>{})
 function hub(page){
+ const studio=document.querySelector('nav a')
+ studio.href='/assets/studio/?from='+encodeURIComponent(page)+'#suche'
+ studio.onclick=()=>{try{sessionStorage.rfPosition=JSON.stringify([page,scrollY]);sessionStorage.removeItem('rfResume')}catch{}}
  clearInterval(clock)
  cover.innerHTML=''
  shelf.innerHTML=''
  if(!page||page==='arena')menu()
  article.innerHTML=page==='admin'?admin():['me','rank'].includes(page)?extras(page==='rank')+profile(page==='rank'):page==='arena'?'<h2>Arena</h2>'+go(start('daily'),'Daily Drop','calendar-blank','sprint'):page.startsWith('end-')?summary(page.slice(4)):lobby()
+ try{
+  if(sessionStorage.rfResume===(page||'home')){
+   sessionStorage.removeItem('rfResume')
+   const [key,y]=JSON.parse(sessionStorage.rfPosition||'[]')
+   if(page===key&&Number.isFinite(y))requestAnimationFrame(()=>scrollTo(0,y))
+  }
+ }catch{}
  if(page==='me')article.insertAdjacentHTML('beforeend','<button data-path="admin" class="plain">Regie</button>')
  activate()
 }

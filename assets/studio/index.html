@@ -390,5 +390,56 @@ body:has(#app:not([hidden])){background:#1c1c1c;--lime:#def881;font-family:-appl
 #installRF::backdrop{background:#000a}
 #installRF button{background:#def881;color:#111;padding:12px 22px}
 @media(display-mode:standalone){.rfInstall{display:none}}
-</style><script>studioDesign.mount()</script><script src="./motion.js"></script><link rel="stylesheet" href="../arena/icons/style.css"><link rel="stylesheet" href="../arena/animate.min.css"><script src="./community.js"></script></html>
+</style><script>studioDesign.mount()</script><script src="./motion.js"></script><link rel="stylesheet" href="../arena/icons/style.css"><link rel="stylesheet" href="../arena/animate.min.css"><script src="./community.js"></script><style>
+html[data-studio-design] #app.rfJoined #bar{flex:none;padding-block:7px;margin-bottom:6px;min-height:56px}
+#app.rfJoined #heading{flex:1;text-align:center;font-size:16px}
+html[data-studio-design] #app.rfJoined #bar #rfReturn{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border-radius:14px;color:var(--lime);font-size:23px}
+#rfReturn svg{width:24px;height:24px}
+html[data-studio-design] #app.rfJoined nav{position:static;inset:auto;display:flex;flex:none;justify-content:space-between;width:100%;max-width:100%;margin:0 0 9px;padding:3px;box-shadow:none;border-radius:16px;flex-wrap:nowrap;gap:0}
+html[data-studio-design] #app.rfJoined nav a{padding:0 3px;flex:auto;min-width:0;font:600 clamp(12px,3.2vw,14px)/1.2 system-ui;min-height:42px;border-radius:12px}
+html[data-studio-design] #app.rfJoined nav a span{display:inline;margin:0}
+html[data-studio-design] #app.rfJoined nav a svg{display:none}
+#app.rfJoined{padding-bottom:calc(79px + env(safe-area-inset-bottom))}
+#app.rfJoined section{padding-bottom:30px}
+#app.rfJoined #rfDock{position:absolute;z-index:11;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,580px);padding:8px 7px calc(9px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);background:#19191ef7;border:1px solid #ffffff16;border-radius:22px 22px 0 0;box-shadow:0 -8px 28px #0005}
+#rfDock :is(a,span){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 0;color:#b9b6c1;font:600 12px/1.2 system-ui;text-decoration:none}
+#rfDock i{font-size:24px}
+#rfDock [aria-current]{background:#d0ff1712;color:#d0ff17;border-radius:14px}
+html[data-studio-design] body:has(.rfJoined) #tools{height:calc(var(--rf-height,100dvh) - 79px - env(safe-area-inset-bottom))}
+@media(prefers-reduced-motion:no-preference){
+ .rfJoined #bar,.rfJoined #rfDock{animation:fadeIn .22s ease}
+ .rfJoined #rfReturn:active,#rfDock a:active{transform:scale(.94)}
+}
+</style>
+<script>
+;(()=>{
+ if(location.hostname!=='sadiq.smarbiz.sbs'||window.top!==window)return
+ const main=document.querySelector('#app'),bar=document.querySelector('#bar')
+ const origin=new URLSearchParams(location.search).get('from')||''
+ const page=/^(arena|rank|me|end-(artist|battle|ai|finish|hard|daily))$/.test(origin)?origin:''
+ const dest='/'+(page?'#'+page:'')
+ const back=bar.querySelector('a')
+ back.id='rfReturn'
+ back.href=dest
+ back.setAttribute('aria-label','Zurück zu '+({arena:'Arena',rank:'Liga',me:'Profil','':'Home'}[page]||'deinem Ergebnis'))
+ back.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>'
+ bar.prepend(back)
+ main.classList.add('rfJoined')
+ main.querySelector('nav').setAttribute('aria-label','Studio-Werkzeuge')
+ const dock=document.createElement('div')
+ dock.id='rfDock'
+ dock.setAttribute('role','navigation')
+ dock.setAttribute('aria-label','Hauptmenü')
+ dock.innerHTML=[['','house','Home'],['arena','game-controller','Arena'],['studio','microphone-stage','Studio'],['rank','trophy','Liga'],['me','user-circle','Profil']].map(([key,i,name])=>{
+   const label='<i aria-hidden="true" class="ph-bold ph-'+i+'"></i>'+name
+   return key==='studio'?'<span aria-current="page">'+label+'</span>':'<a href="/'+(key?'#'+key:'')+'">'+label+'</a>'
+ }).join('')
+ main.append(dock)
+ back.addEventListener('click',()=>{
+   try{sessionStorage.rfResume=page||'home'}catch{}
+ })
+})()
+</script>
+</html>
+
 
