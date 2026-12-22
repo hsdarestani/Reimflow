@@ -26,6 +26,18 @@ class WireResponse(Response):
 
 
 class RhymeModelsTest(unittest.TestCase):
+    def test_ordered_assonance_from_end(self):
+        lex=api.rhyme_lexicon
+        a,b=lex.RAP_READINGS.values()
+        self.assertEqual(lex.vowel_chain(a),"ieiio")
+        self.assertEqual(lex.vowel_chain(b),"ieiio")
+        self.assertEqual(lex.vowel_chain("haʊ̯s"),"U")
+        self.assertEqual(lex.matching_end("ieiio","ieiia"),0)
+        self.assertEqual(lex.matching_end("ieiio","iieio"),2)
+        self.assertEqual(lex.matching_end("ieiio","aeiio"),4)
+        rows=[{"ipa":x} for x in ("ieiia","iieio","aeiio",b)]
+        self.assertEqual(lex.rank_endings(a,rows),rows[::-1])
+
     def test_empty_results_are_not_cached(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp, patch.object(api,"DB_PATH",tmp+"/cache.sqlite"):
