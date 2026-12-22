@@ -121,3 +121,14 @@ nav button i,nav a i{display:block;font-size:24px}nav button.sel{background:#d0f
 .votes .face{display:block;margin:auto auto 6px}.wave{height:32px;display:flex;align-items:center;gap:3px}.wave i{flex:1;background:#5cf8df;border-radius:4px;opacity:.5}.playing:has(.jam) .wave i{animation-name:meter;animation-iteration-count:infinite;animation-duration:625ms;opacity:1}@keyframes meter{0%,100%{transform:scaleY(.28)}34%{transform:scaleY(1)}}
 .clock{display:flex;gap:12px;align-items:center;background:none}.clock:before{content:"";width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--l) var(--remaining),#373338 0);mask:radial-gradient(circle,transparent 52%,black 54%)}
 #play .primary{background:var(--l);color:#111}.playing #cover .art{background-size:202% auto}.playing #cover .art.hard{background-position:100% 18%}.playing #cover .art.finish{background-position:0 81%}.playing #cover .art.ai{background-position:100% 81%}
+@media(min-width:851px){
+ .hub nav{position:static;transform:none;width:auto;display:flex;background:transparent;border:0;padding:0;box-shadow:none}
+ .hub nav button,.hub nav a{flex-direction:row;gap:7px;padding:10px 13px;font-size:14px}
+ .hub nav i{font-size:19px}
+ .hub .hero{height:clamp(245px,36vh,372px);padding:36px}
+ .hub .hero .art{height:auto;aspect-ratio:1;top:-85%}
+ .hub{padding-bottom:30px}
+}
+#play .guide summary{min-height:30px}
+nav button,nav a{min-height:44px}
+.earned .ph-bold{color:#ffdc72}

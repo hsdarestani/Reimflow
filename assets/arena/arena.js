@@ -35,7 +35,7 @@ async function load(data={},init=false){
      if(s.mode==='hard')s.left=sample.left
      for(let k of ['completed','today','streak','weekly','roundXP'])s[k]=sample[k]
    }
-   else if(!init||num())s=await post({round:num(),...data})
+   else if(!init||num())s=await post(!a&&!num()?undefined:{round:num(),...data})
    if(a!=='practice')sample=null
    if(path()===prev&&inGame()&&num()!==s.round){
      history.replaceState(null,'',location.pathname+'#'+(s.round+1));prev=path()
@@ -118,6 +118,7 @@ function hub(page){
  shelf.innerHTML=''
  if(!page||page==='arena')menu()
  article.innerHTML=page==='admin'?admin():['me','rank'].includes(page)?extras(page==='rank')+profile(page==='rank'):page==='arena'?'<h2>Arena</h2>'+go(start('daily'),'Daily Drop','calendar-blank','sprint'):page.startsWith('end-')?summary(page.slice(4)):lobby()
+ if(page==='me')article.insertAdjacentHTML('beforeend','<button data-path="admin" class="plain">Regie</button>')
  activate()
 }
 function matches(m){
@@ -215,8 +216,8 @@ function roundHTML(){
   if(m==='artist'&&r===0)h+='<p>Sprich „Zero“ wie „Ziro“.</p>'
   if(m==='finish')h+='<div class="wave">'+Array.from({length:36},(_,i)=>'<i style="height:'+(20+Math.abs(Math.sin(i*12))*80)+'%;animation-delay:-'+i*41+'ms"></i>').join('')+'</div>'+go('beat','Beat · 96 BPM','play','sprint')
   if(voted&&!writing)return h+verdict()+nextButton(pool,done)+go('write','Selbst schreiben','pencil-line','plain')
-  if(s.completed.includes(r)&&!ai)h+=nextButton(pool,done)
-  return h+submitBox()+(!ai&&!voted?go('judge','Nur abstimmen','scales','plain'):'')
+  if(s.completed.includes(r)&&!ai&&!sample)h+=nextButton(pool,done)
+  return h+submitBox()+(sample&&s.completed.includes(r)&&!ai?nextButton(pool,done):'')+(!ai&&!voted?go('judge','Nur abstimmen','scales','plain'):'')
  }
  if(s.answer){
   h+='<div class="result reveal"><small>Dein Beitrag · +'+s.points+' XP</small><h3>'+esc(s.answer)+'</h3>'+quality(s.match)+'</div>'
