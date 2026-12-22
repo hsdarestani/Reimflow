@@ -12,6 +12,12 @@ try {
   console.log('Studio words',await page.evaluate(()=>words.length))
   assert.deepEqual(await page.locator(".rf-dedication-name").allTextContents(),["SadiQ","SadiQ"])
   assert(await page.evaluate(()=>index.get("sadiq")[0]==="SadiQ" && matches("SadiQ").length===matches("sadiq").length))
+  assert(await page.evaluate(()=>{
+    const a=matches("Pirelli Zero"),b=matches("Michellin Pilot")
+    return index.get("pirelli zero")[5]==="ieiio" && index.get("michelin pilot")[5]==="ieiio" &&
+      a.slice(0,10).some(r=>r[0]==="Michelin Pilot"&&r.approx) &&
+      b.slice(0,10).some(r=>r[0]==="Pirelli Zero"&&r.approx)
+  }),"Ordered five-vowel rap assonance missing")
   const editorialCoverage = ['Sadiq','Karim','Ronaldo','Jude Bellingham','Haaland','Digga','Brudi','Wallah','Inshallah','flexen','Disstrack','Straßenrap','Dior','BMW','SSIO','Bushido','Kollegah','MoTrip','Shindy','Eko Fresh','Haftbefehl','Miami Yacine','Punchline','Doubletime','Gucci','Lamborghini','iPhone','Habibi','Kylian Mbappé','Lamine Yamal','TikTok','Deutschrap']
   assert.deepEqual(await page.evaluate(terms=>terms.filter(w=>!index.has(w.toLowerCase())),editorialCoverage),[])
   for(const word of ['Sadiq','Karim','Ronaldo','Jude Bellingham','Haaland','Benzema']) {
