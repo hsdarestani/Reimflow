@@ -9,13 +9,19 @@ for(const width of [390,1280]){
  page.on('pageerror',e=>errors.push(e.message))
  page.setDefaultTimeout(12000)
  await page.goto(host+(process.env.ARENA_URL?'/':'/assets/arena/'))
- await page.waitForSelector('#submission')
+ await page.waitForSelector('.hero')
+ await page.waitForFunction(()=>document.querySelector('.identity img')?.naturalWidth>0)
+ assert.equal(await page.locator('nav > *').count(),5)
  await page.waitForFunction(()=>document.querySelector(".duel")?.naturalWidth>0)
  assert.equal(await page.locator(".card").count(),5)
  assert(await page.evaluate(()=>!!window.Motion&&!!window.confetti&&!!window.VanillaTilt&&document.querySelector('.duel').naturalWidth>0))
  await page.evaluate(()=>document.fonts.ready)
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await page.waitForFunction(()=>window.Howl && window.Howler)
+ await page.click('.hero')
+ await page.waitForSelector('#submission')
+ assert.equal(await page.locator('.steps button').count(),0)
+ assert.equal(await page.locator('nav').isVisible(),false)
  await page.fill('input[type=text]','Michelin Pilot')
  await page.click('#train')
  await page.click('#submission summary')
@@ -38,13 +44,22 @@ for(const width of [390,1280]){
    await page.click('#info')
    page.once('dialog',d=>d.accept())
    await page.click('#erase')
-   await page.waitForSelector('#submission')
+   await page.waitForSelector('.hero')
+   await page.evaluate(()=>location.hash='3')
+   await page.getByText('Pirelli Zero',{exact:true}).waitFor()
+   await page.fill('#submission input','Michelin Pilot')
+   await page.click('#train')
  }
- await page.click('.tabs button:nth-child(2)')
+ await page.click('[data-go="2"]')
  await page.getByText('Beton',{exact:true}).waitFor()
+ await page.click('#leave')
+ await page.waitForSelector('.hero')
  if(!process.env.ARENA_URL){
+   await page.click('nav [data-path=arena]')
+   await page.waitForSelector('#play h2')
    for(const name of ['Reim Battle','Impossible Rhymes','Finish My Bar','Human vs. AI','Daily Drop','Beat SadiQ']){
-     await page.locator('#shelf button').filter({hasText:name}).click()
+     if(name==='Daily Drop'){await page.click('nav [data-path=""]');await page.waitForSelector('.hero')}
+     await page.locator(name==='Daily Drop'?'.mission button':'#shelf button').filter({hasText:name}).click()
      await page.waitForFunction(title=>document.querySelector('h1')?.textContent===title,name)
      if(name==='Human vs. AI'){
        await page.click('[data-kind=prefer] button:first-child')
@@ -68,7 +83,17 @@ for(const width of [390,1280]){
        await page.click('#audio')
      }else await page.waitForSelector('#submission')
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+     await page.click('#leave')
+     await page.waitForSelector('.hero')
    }
+   await page.click('#shelf .card:last-child')
+   for(let i=0;i<2;i++){
+    await page.click('[data-kind=prefer] button:first-child')
+    await page.click('[data-kind=guess] button:last-child')
+    await page.click('[data-go=guess]')
+    await page.click(i?'[data-go=end-ai]':'[data-go="12"]')
+   }
+   await page.waitForSelector('.final')
    await page.click('[data-path=rank]')
    await page.waitForSelector('#public')
    await page.check('#public')
@@ -81,4 +106,5 @@ for(const width of [390,1280]){
  await page.close()
 }
 }finally{await b.close()}
+
 

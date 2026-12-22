@@ -65,6 +65,8 @@ class TestArena(unittest.TestCase):
         p.handle(h)
         self.assertEqual(h.send_json.call_args.args[0],200)
  def test_cold_start(self):
+    self.call('x',round=9)
+    self.call('x','guess',round=9,choice=0,guess=1)
     q=self.call('x',round=10)[1]['quiz']
     self.assertIsNone(q['source'])
     self.assertEqual(len(q['options']),2)
@@ -81,3 +83,14 @@ class TestArena(unittest.TestCase):
     with patch.object(arena,'evaluate',return_value={'count':2}):
         self.assertEqual(self.call('x','submit',answer='Zwei Laute',round=r,battle=True)[1]['points'],24)
         self.assertEqual(self.call('y','submit',answer='Andere Laute',round=r,battle=True)[1]['points'],14)
+
+ def test_progress(self):
+    self.assertEqual(self.call('a',round=2)[1]['round'],0)
+    self.assertEqual(self.call('a','submit',round=1,battle=True,answer='Hallo')[0],409)
+    self.call('a','practice',answer='Michelin Pilot')
+    self.assertEqual(self.call('a',round=2)[1]['round'],1)
+    self.assertEqual(self.call('b',round=2)[1]['round'],0)
+    self.assertEqual(self.call('a')[1]['xp'],0)
+    self.assertFalse(self.call('a')[1]['weekly'])
+    self.assertEqual(self.call('a','profile',public=True)[1]['weekly'][0][1],1)
+    self.assertFalse(self.call('a','erase')[1]['completed'])

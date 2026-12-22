@@ -60,6 +60,8 @@ def rounds(db):
 
 def extra_setup(db):
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS arena_progress(uid TEXT,rnd INTEGER,d INTEGER,PRIMARY KEY(uid,rnd));
+    CREATE INDEX IF NOT EXISTS arena_week ON arena_progress(d);
     CREATE TABLE IF NOT EXISTS arena_tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,mode TEXT,prompt TEXT,example TEXT,alt TEXT,hint TEXT);
     CREATE TABLE IF NOT EXISTS arena_meta(id INTEGER PRIMARY KEY,prompt TEXT,genre TEXT,chain TEXT,points INTEGER,version INTEGER);
     CREATE TABLE IF NOT EXISTS arena_players(uid TEXT PRIMARY KEY,public INTEGER,pro INTEGER DEFAULT 0);
@@ -190,6 +192,7 @@ def game(db,user,data,deck):
         except sqlite3.IntegrityError:
             return 409,{"error":"Schon eingereicht. Versuch eine neue Idee oder lade die Runde neu."}
     elif action=="erase":
+        db.execute("DELETE FROM arena_progress WHERE uid=?",(user,))
         db.execute("DELETE FROM arena_timer WHERE uid=?",(user,))
         db.execute("DELETE FROM arena_players WHERE uid=?",(user,))
         db.execute("DELETE FROM arena_quiz WHERE uid=? OR eid IN (SELECT id FROM arena_entries WHERE participant=?)",(user,user))
@@ -260,6 +263,36 @@ def game(db,user,data,deck):
     out.update(pair=list(v[:2]),options=[entry(i) for i in v[:2]],practice=max(v[:2])<0)
     return 200,out
 
+def progress(db,user,deck):
+    done={v[0] for v in db.execute("SELECT rnd FROM arena_progress WHERE uid=?",(user,))}
+    for sql,mode in [("SELECT rnd FROM arena_entries WHERE participant=? AND state IN ('game','approved')","write"),
+                     ("SELECT rnd FROM arena_votes WHERE participant=? AND sound IS NOT NULL","battle"),
+                     ("SELECT rnd FROM arena_quiz WHERE uid=? AND guess IS NOT NULL","ai")]:
+        for (i,) in db.execute(sql,(user,)):
+            if i in deck and (deck[i][0]==mode or mode=='write' and deck[i][0]!='ai'):done.add(i)
+    return done
+
+def season(db,user,result):
+    now=day()
+    week=now-(now+3)%7
+    dates={d for d, in db.execute("SELECT DISTINCT d FROM arena_progress WHERE uid=?",(user,))}
+    last=now if now in dates else now-1
+    streak=0
+    while last-streak in dates:streak+=1
+    top=db.execute("""SELECT a.uid,count(distinct a.rnd) FROM arena_progress a JOIN arena_players p ON p.uid=a.uid
+        WHERE p.public=1 AND a.d>=? GROUP BY a.uid ORDER BY 2 DESC,1 LIMIT 20""",(week,)).fetchall()
+    result.update(streak=streak,weekly=[[alias(k),v] for k,v in top],
+        today=db.execute("SELECT count(distinct rnd) FROM arena_progress WHERE uid=? AND d=?",(user,now)).fetchone()[0],
+        wins=db.execute("SELECT count(*) FROM arena_quiz WHERE uid=? AND guess=side",(user,)).fetchone()[0])
+    result['roundXP']=dict(db.execute("""SELECT rnd,sum(x) FROM (
+      SELECT rnd,coalesce(points,10) x FROM arena_entries LEFT JOIN arena_meta USING(id) WHERE participant=? AND state IN ('game','approved')
+      UNION ALL SELECT rnd,5 FROM arena_votes WHERE participant=? AND sound IS NOT NULL
+      UNION ALL SELECT rnd,10 FROM arena_quiz WHERE uid=? AND guess=side) GROUP BY rnd""",(user,user,user)))
+    result['aiRun']=0
+    for correct, in db.execute("SELECT guess=side FROM arena_quiz WHERE uid=? AND guess IS NOT NULL ORDER BY rnd DESC",(user,)):
+        if not correct:break
+        result['aiRun']+=1
+
 def run(db,user,data,admin=False):
     action=data.get("action","view")
     if action in ("manage","create","review"):
@@ -277,7 +310,26 @@ def run(db,user,data,admin=False):
     deck=rounds(db)
     if data.get('round')==999:data['round']=100000+day()
     if data.get('round')==100000+day()-1 and action=='submit':raise ValueError
+    i=data.get('round',0)
+    if type(i)!=int or i not in deck:raise ValueError
+    m=deck[i][0]
+    prior=progress(db,user,deck)
+    if i<1000 and i not in prior and action!='erase':
+        first=next((k for k in deck if k<1000 and deck[k][0]==m and k not in prior),i)
+        if i!=first:
+            if action!='view':return 409,dict(error='Schließe zuerst die vorige Runde ab.')
+            data=dict(data,round=first)
+            i=first
     status,result=game(db,user,data,deck)
+    if status==200:
+        if action=='practice' and m=='hard':
+            t=db.execute("SELECT start FROM arena_timer WHERE uid=? AND rnd=?",(user,i)).fetchone()
+            result['left']=max(0,t[0]+30-time.time()) if t else 0
+        valid=action=='practice' and (result.get('match') or {}).get('count',0)>0 and m not in ('ai','battle')
+        if valid or action=='guess' and m=='ai' or action=='vote' and m=='battle' or action=='submit' and m!='ai':
+            db.execute("INSERT OR IGNORE INTO arena_progress VALUES(?,?,?)",(user,i,day()))
+        result['completed']=sorted(progress(db,user,deck))
+        season(db,user,result)
     if status==200 and action!='practice':
         result.update(board(db,user))
         result.update(admin=admin,deck=[[i,r[0],r[1]] for i,r in deck.items() if i!=100000+day()-1],day=day())
@@ -320,4 +372,5 @@ def handle(h,path):
         h.send_json(400,{"error":"Runde hat sich geändert. Bitte neu laden."})
     except sqlite3.Error:
         h.send_json(503,{"error":"Arena kurz belegt. Bitte noch einmal versuchen."})
+
 

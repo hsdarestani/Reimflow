@@ -87,3 +87,37 @@ summary{cursor:pointer;color:var(--v);font-weight:bold;font-size:15px}summary i,
 @media(max-width:520px){header{gap:3px}nav button,nav a{padding:6px 5px}#points{gap:3px;padding:5px}#audio{padding:4px}.votes button{font-size:20px}#cover{height:clamp(146px,41vw,215px)}}
 @media(max-width:360px){#points i,nav i{display:none}.brand i{font-size:23px}}
 #play{overflow-x:clip}.jam{box-shadow:0 0 0 2px #51ece5 inset}.guide[open] p{animation:fadeIn .3s ease}#submission .result h3{color:var(--l)}
+
+html{background:#101011}
+body{max-width:1080px;padding-top:env(safe-area-inset-top);padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+header{height:68px;margin-bottom:16px;border:0}
+nav{position:fixed;z-index:20;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,580px);padding:8px 7px calc(9px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);background:#19191ef7;border:1px solid #ffffff16;border-radius:22px 22px 0 0;box-shadow:0 -8px 28px #0005}
+nav button,nav a{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:4px;padding:6px 0;border-radius:14px}
+nav button i,nav a i{display:block;font-size:24px}nav button.sel{background:#d0ff1712;color:var(--l)}nav .sel i{animation:bounceIn .42s}
+.hub main{display:block}.hub #cover,.hub #leave,.playing nav,.playing #shelf,.playing .brand,.playing footer [data-path]{display:none}
+.hub #play{padding:0}.hub .brand{font-size:22px}.playing{padding-bottom:24px}.playing header{height:55px;margin-bottom:6px}
+#leave{padding:10px;background:#232329}#audio{min-width:42px}
+.identity,.mission,.looks,.steps{display:flex;align-items:center;gap:12px}
+.identity{margin:0 0 17px}.identity>div{flex:1;max-width:320px}.identity b{margin-left:auto;color:#ffb063;font-size:14px}
+.face{width:50px;height:50px;border-radius:50%;background:#c9afff;object-fit:cover}.identity .track{height:5px;margin:6px 0 0}
+.hero{position:relative;isolation:isolate;overflow:hidden;flex-direction:column;align-items:flex-start;justify-content:flex-end;width:100%;height:clamp(215px,36vw,385px);padding:5%;gap:8px;border-radius:21px;text-align:left}
+.hero .shade{background:linear-gradient(20deg,#100b1bfc,transparent 77%)}.hero small{color:white}.hero span{display:flex;align-items:center;gap:10px;color:#111;background:var(--l);border-radius:24px;padding:10px 20px;font-size:15px}
+.hero h1{font-size:clamp(42px,8vw,82px);margin-bottom:5px}
+.mission{justify-content:space-between;margin:14px 0;background:#212126;padding:12px;border-radius:16px}.mission button{font-size:14px;padding:9px;gap:5px}.mission button:first-child{color:#ffd668;background:#47372180}.mission strong{font-size:14px}
+.hub #shelf{margin-top:22px}.hub .rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:3px;overflow:visible}
+.hub .card{aspect-ratio:1.04;border-radius:16px;padding:12px}.hub .card small{background:#101011d9;color:white;padding:5px 9px;border-radius:20px;font-size:14px}.hub .card span{font-size:24px}
+.hub .card .shade{background:linear-gradient(0deg,#070709fa,transparent 72%)}
+.playing.artist{--l:#ffda70;--v:#c3a2ff}.playing.battle{--l:#ff8889;--v:#88bdff}.playing.hard{--l:#ffa54c;--v:#ffcd8b}.playing.finish{--l:#5cf8df;--v:#97ebff}.playing.ai{--v:#9dff92}.playing.daily{--l:#ffdb58}
+.tag,.covercopy small{display:none}.steps{gap:7px;margin:6px 0 18px}.steps span{flex:1;text-align:center;border-top:4px solid #343438;padding-top:7px;font:17px Tall;color:#aaa}.steps i{font-size:15px}.steps .now,.steps .past{color:var(--l);border-color:var(--l)}.steps .now{animation:fadeInLeft .38s}
+.playing #cover{min-height:0;max-height:440px}.playing #cover h1{font-size:clamp(34px,5vw,63px)}
+.playing h2{font-size:clamp(34px,5vw,56px)}.playing .guide{margin:8px 0;padding:9px 12px}.playing .guide p{font-size:14px}
+.looks{margin:15px 0;gap:6px}.looks button{padding:2px;position:relative;flex:1;border-radius:50%;max-width:68px}.looks .face{width:100%;height:auto}.looks i{position:absolute;background:#111b;border-radius:50%;padding:5px;bottom:0;right:0;font-size:15px}.looks .current{outline:2px solid var(--l)}
+.badge{flex:1;text-align:center;position:relative;display:grid;gap:6px;background:#202025;padding:10px 0;border-radius:12px}.badge i{position:static;font-size:25px}.earned{color:#ffdc72}
+.prize{width:98px;height:98px;margin:16px auto;display:grid;place-items:center;background:radial-gradient(circle at 30% 20%,#fff5b4,#e3a034 60%,#914d11);border:6px double #ffe78c;box-shadow:0 8px 0 #744211,0 6px 50px #ffc75840;color:#472800;border-radius:50%}.prize i{font-size:54px}
+.final{text-align:center}.recap{width:100%;text-align:left;justify-content:flex-start;overflow-wrap:anywhere;margin:10px 0}.recap i{color:var(--l)}.final .primary{width:100%}
+.hub:has(#public),.hub:has(.final),.hub:has(#login){max-width:580px}.hub footer{justify-content:center}
+@media(max-width:850px){.playing main{display:block}.playing #cover{height:clamp(106px,31vw,175px)}.playing #play{padding-top:7px}.playing .covercopy{bottom:13px}.hub .rail{grid-template-columns:1fr 1fr}.hub .card{aspect-ratio:1.32}.hub .card:last-child{grid-column:span 2;aspect-ratio:2.9}.hub .card .art{height:auto;aspect-ratio:1;top:-10%}.hub .card:last-child .art{top:-33%}.hero .art{height:auto;aspect-ratio:1;top:-16%}.hero .duel{object-position:center 42%}.hub .card span{font-size:21px}}
+@media(max-width:380px){.mission{gap:4px;padding:9px}.mission button{font-size:12px}.mission strong{font-size:12px}.hub .card span{font-size:18px}}
+.votes .face{display:block;margin:auto auto 6px}.wave{height:32px;display:flex;align-items:center;gap:3px}.wave i{flex:1;background:#5cf8df;border-radius:4px;opacity:.5}.playing:has(.jam) .wave i{animation-name:meter;animation-iteration-count:infinite;animation-duration:625ms;opacity:1}@keyframes meter{0%,100%{transform:scaleY(.28)}34%{transform:scaleY(1)}}
+.clock{display:flex;gap:12px;align-items:center;background:none}.clock:before{content:"";width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--l) var(--remaining),#373338 0);mask:radial-gradient(circle,transparent 52%,black 54%)}
+#play .primary{background:var(--l);color:#111}.playing #cover .art{background-size:202% auto}.playing #cover .art.hard{background-position:100% 18%}.playing #cover .art.finish{background-position:0 81%}.playing #cover .art.ai{background-position:100% 81%}

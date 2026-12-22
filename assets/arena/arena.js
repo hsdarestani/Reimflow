@@ -23,19 +23,27 @@ function error(msg){$('#err').textContent=msg;if(msg)$('#err').scrollIntoView({b
 function nav(x){if(String(x)===path())load();else location.hash=x}
 async function load(data={},init=false){
  if(busy)return
- busy=true;error('');const prev=path()
+ busy=true;error('');let prev=path()
  document.querySelectorAll('button').forEach(b=>b.disabled=true)
  try{
    if(init||path()==='admin'&&!s?.admin)s=await post()
    let a=data.action
-   if(a==='erase'){$('#rules').close();history.replaceState(null,'','/');s=await post(data);judge=false;adminView=null}
+   if(a==='erase'){$('#rules').close();write('avatar',0);write('last','');history.replaceState(null,'',location.pathname);prev='';s=await post(data);judge=false;adminView=null}
    else if(path()==='admin'&&s.admin){adminView=await post({action:'manage',...data})}
-   else if(a==='practice')sample=await post({...data,round:num()})
+   else if(a==='practice'){
+     sample=await post({...data,round:num()})
+     if(s.mode==='hard')s.left=sample.left
+     for(let k of ['completed','today','streak','weekly','roundXP'])s[k]=sample[k]
+   }
    else if(!init||num())s=await post({round:num(),...data})
    if(a!=='practice')sample=null
+   if(path()===prev&&inGame()&&num()!==s.round){
+     history.replaceState(null,'',location.pathname+'#'+(s.round+1));prev=path()
+   }
    if(!['judge','report'].includes(a))judge=false
-   if(!a||a==='erase'){writing=false;preview=''}
+   if(!a||a==='erase'){writing=false;preview='';tryAgain=false}
    if(a==='judge'||a==='report')judge=true
+   if(a==='vote')writing=false
    choice=null
    paint()
    let win=a==='submit'||a==='vote'||a==='guess'&&s.quiz.guess===s.quiz.side
@@ -65,16 +73,52 @@ function banner(m,title){
  let text=title||modes[m][0]
  cover.innerHTML=(m==='artist'?art('battle'):art(m))+'<div class="shade"></div><span class="tag">RF / SEASON 01</span><div class="covercopy"><small>'+modes[m][2]+'</small><h1>'+esc(text).replace('SadiQ','<em>SadiQ</em>')+'</h1></div>'
 }
+const inGame=()=>/^\d+$/.test(path())
+const poolFor=m=>s.deck.filter(([id,k])=>k===m&&(id<1000||m==='daily'))
+const done=id=>s.completed.includes(id)
+const count=m=>poolFor(m).filter(([id])=>done(id)).length
+const cleared=m=>count(m)===poolFor(m).length
+const start=m=>poolFor(m).find(([id])=>!done(id))?.[0]+1||'end-'+m
+const games=['artist','battle','hard','finish','ai']
+let avatar=0,installEvent,tryAgain=false
+function read(k){try{return localStorage.getItem('rf-'+s.name+k)}catch{}}
+function write(k,v){try{localStorage.setItem('rf-'+s.name+k,v)}catch{}}
+const face=i=>'<img alt="" class="face" src="player'+i+'.svg">'
+function trophies(){
+ return games.map((k,i)=>'<div class="badge '+(cleared(k)?'earned':'')+'">'+icon(cleared(k)?modes[k][1]:'lock-simple')+'<span>'+count(k)+'/3</span></div>').join('')
+}
+function summary(m){
+ if(!games.includes(m)&&m!=='daily'||!cleared(m))return lobby()
+ const pool=poolFor(m)
+ return '<div class="final"><div class="prize animate__animated animate__tada">'+icon('trophy')+'</div><small>'+modes[m][0]+'</small><h2>Geschafft!</h2><h3>'+pool.length+' / '+pool.length+' · '+pool.reduce((a,[id])=>a+(s.roundXP[id]||0),0)+' XP</h3><p>'+(m==='ai'?s.wins+' richtige Tipps':m==='daily'?'Morgen kommt der nächste Drop.':'Neues Profilbild freigeschaltet')+'</p>'+
+ pool.map(([id,,title])=>go(id+1,title,'check-circle','recap')).join('')+go('arena','Weiter zur Arena','game-controller','primary')+'</div>'
+}
+function lobby(){
+ const last=read('last'),m=games.includes(last)&&!cleared(last)?last:'artist'
+ let daily=poolFor('daily')[0]
+ return '<div class="identity">'+face(avatar)+'<div><small>'+s.name+'</small><h3>Level '+(1+Math.floor(s.xp/100))+'</h3><div class="track"><span style="width:'+s.xp%100+'%"></span></div></div><b>'+icon('fire')+' '+s.streak+' '+(s.streak===1?'Tag':'Tage')+'</b></div>'+
+ '<button class="hero" data-go="'+start(m)+'">'+art(m==='artist'?'battle':m)+'<div class="shade"></div><small>'+(last===m?'Weiterspielen':'Im Fokus')+'</small><h1>'+modes[m][0]+'</h1><span>'+(cleared(m)?'Ergebnis':count(m)?'Weiter':'Spielen')+icon('play-fill')+'</span></button>'+
+ '<div class="mission">'+go(start('daily'),done(daily[0])?'Daily erledigt':'Daily Drop','calendar-check')+'<div><small>Tagesziel</small><strong>'+Math.min(3,s.today)+' / 3 Runden</strong></div>'+go('rank','Liga','trophy','plain')+'</div>'
+}
 function menu(){
- const prev=$('.rail')?.scrollLeft||0
  document.querySelectorAll('.card').forEach(e=>e.vanillaTilt?.destroy())
- shelf.innerHTML='<div class="row"><h3>Spielmodi</h3>'+go(100001+s.day,'Daily Drop','calendar-blank','daily')+'</div><div class="rail">'+Object.keys(modes).slice(0,5).map(k=>{
-   const pool=s.deck.filter(x=>x[1]===k).sort((a,b)=>b[0]-a[0])
-   pool.sort((a,b)=>(b[0]>=1000?b[0]:-b[0])-(a[0]>=1000?a[0]:-a[0]))
-   const task=pool.find(x=>!s.voted.includes(x[0])&&(k!=='ai'||!s.done.includes(x[0])))||pool[0]
-   return '<button data-go="'+(task[0]+1)+'" class="card '+(k===s.mode&&!['me','rank','admin'].includes(path())?'chosen':'')+'">'+art(k)+'<div class="shade"></div>'+icon(modes[k][1])+'<span>'+modes[k][0]+'</span></button>'
- }).join('')+'</div>'
- $('.rail').scrollLeft=prev
+ const guests=s.deck.filter(([i])=>i>=1000&&i<100000)
+ shelf.innerHTML=(guests.length?'<h3>Specials</h3>'+guests.map(([i,m,t])=>go(i+1,(m==='artist'?'SadiQ · ':'')+t,modes[m][1],'recap')).join(''):'')+
+ '<h3>Spielmodi</h3><div class="rail">'+games.map(k=>'<button class="card" data-go="'+start(k)+'">'+art(k)+'<div class="shade"></div><small>'+count(k)+'/3</small><span>'+modes[k][0]+'</span></button>').join('')+'</div>'
+}
+function extras(rank){
+ if(rank)return '<div class="prize">'+icon('trophy')+'</div><h3>Wochenliga</h3><p>Ab Montag · abgeschlossene Runden</p>'+(s.weekly.map(([k,n],i)=>'<div class="row place"><b>'+(i+1)+'</b><strong>'+esc(k)+'</strong><span>'+n+'</span></div>').join('')||'<p>Noch keine öffentlichen Plätze.</p>')
+ return '<h3>Dein Look</h3><div class="looks">'+[0,1,2,3,4,5].map(i=>'<button aria-label="Avatar '+(i+1)+'" class="'+(avatar===i?'current':'')+'" data-go="face'+i+'">'+face(i)+(i&&!cleared(games[i-1])?icon('lock-simple'):'')+'</button>').join('')+'</div><h3>Abzeichen</h3><div class="looks">'+trophies()+'</div><p>'+s.streak+' Tage in Folge · '+s.wins+' KI-Treffer</p>'+go('install','App installieren','download-simple','sprint')+'<p id="installHelp"></p>'
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e})
+if('serviceWorker' in navigator&&location.hostname==='sadiq.smarbiz.sbs')navigator.serviceWorker.register('/arena-sw.js',{scope:'/'}).catch(()=>{})
+function hub(page){
+ clearInterval(clock)
+ cover.innerHTML=''
+ shelf.innerHTML=''
+ if(!page||page==='arena')menu()
+ article.innerHTML=page==='admin'?admin():['me','rank'].includes(page)?extras(page==='rank')+profile(page==='rank'):page==='arena'?'<h2>Arena</h2>'+go(start('daily'),'Daily Drop','calendar-blank','sprint'):page.startsWith('end-')?summary(page.slice(4)):lobby()
+ activate()
 }
 function matches(m){
  if(!m?.target||!m?.answer)return '<p>Keine verlässliche Aussprache gefunden.</p>'
@@ -82,7 +126,7 @@ function matches(m){
  return line(m.target)+line(m.answer)+'<p class="sub">'+m.count+' passende Vokale vom Ende her · geschätzte Aussprache</p>'
 }
 function ballot(options,kind,q){
- return '<p>'+q+'</p><div class="votes" data-kind="'+kind+'">'+options.map((v,i)=>'<button data-idx="'+i+'" aria-pressed="false"><b>'+(i?'B':'A')+'</b>'+esc(v)+'</button>').join('')+'</div>'
+ return '<p>'+q+'</p><div class="votes" data-kind="'+kind+'">'+options.map((v,i)=>'<button data-idx="'+i+'" aria-pressed="false">'+(s.mode==="battle"?face(i+1):"")+'<b>'+(i?'B':'A')+'</b>'+esc(v)+'</button>').join('')+'</div>'
 }
 let muted=false,clock,beatID,writing=false,preview='',lastMode=''
 try{muted=localStorage.rfMute==='1'}catch{}
@@ -123,7 +167,7 @@ function timer(){
  clock=setInterval(step,160);step()
 }
 const lessons={
- artist:['microphone-stage','Versteckter Reim','Reime auf den Begriff. Nach deinem Battle-Beitrag öffnet sich die Antwort.'],
+ artist:['microphone-stage','Dein Konter','Finde ein ähnliches Ende. Ein Treffer im Training oder dein Beitrag bringt dich weiter.'],
  battle:['sword','Du bist die Jury','Wähle erst den besseren Klang, dann die kreativere Line. Danach bist du dran.'],
  hard:['lock-key-open','Knack das Schloss','Triff zwei Endvokale in 30 Sekunden für +10 Bonus-XP. Du kannst auch ohne Zeitdruck spielen.'],
  finish:['music-notes','Deine zweite Zeile','Starte den Beat und antworte mit einer Zeile, die sich auf das letzte Wort reimt.'],
@@ -143,37 +187,42 @@ function submitBox(){
  let finish=s.mode==='finish'
  return '<form id="submission">'+(finish?'<div class="lyrics"><small>01 / Vorlage</small><h3>'+esc(s.prompt)+'</h3><small>02 / Deine Line</small><h3 id="liveLine">'+esc(sample?.answer||preview||'…')+'</h3></div>':'')+
  '<input type="text" aria-label="Dein Reim" required placeholder="'+(finish?'Schreib die zweite Zeile …':'Dein Reim auf '+esc(s.prompt.split(' ').pop())+' …')+'" maxlength="60" minlength="2" autocomplete="off" value="'+esc(sample?.answer||preview)+'">'+
- (sample?'<div class="result"><small>Privates Training · keine XP</small>'+quality(sample.match)+go('again','Noch mal','arrow-counter-clock','plain')+'</div>':'')+
- '<button type="submit" class="primary">'+icon('microphone-stage')+(finish?'Line performen':'Ins Battle')+'</button><button type="submit" id="train" class="plain">'+icon('headphones')+'Privat testen · ohne Speichern</button></form>'
+ (sample?'<div class="result"><small>Training</small>'+quality(sample.match)+go('again','Noch mal','arrow-counter-clock','plain')+'</div>':'')+
+ (tryAgain?'':'<button type="submit" class="primary">'+icon('microphone-stage')+(finish?'Line performen':'Ins Battle')+'</button>')+'<button type="submit" id="train" class="plain">'+icon('headphones')+'Privat üben</button></form>'
 }
 function nextButton(pool,done){
- let next=pool.find(x=>x[0]!==s.round&&!done.includes(x[0]))
- return next?go(next[0]+1,'Nächste Runde','arrow-right','primary'):go('rank','Zur Liga','trophy','primary')
+ if(s.round>=1000&&s.mode!=='daily')return go('arena','Weiter','arrow-right','primary')
+ let next=poolFor(s.mode).find(([id])=>!s.completed.includes(id))
+ if(next?.[0]===s.round)return go('write','Reim schreiben','pencil-line','plain')
+ return next?go(next[0]+1,'Nächste Runde','arrow-right','primary'):go('end-'+s.mode,'Ergebnis ansehen','trophy','primary')
 }
 function roundHTML(){
  const r=s.round,m=s.mode,ai=m==='ai',voted=s.voted.includes(r),pool=s.deck.filter(x=>x[1]===m),done=ai?s.solved:m==='battle'?[...new Set([...s.done,...s.voted])]:s.done
- let h='<div class="tabs">'+pool.map(([id],i)=>go(id+1,'Runde '+(i+1),done.includes(id)?'check':'',id===r?'on':'')).join('')+'</div>'
- h+='<div class="row"><small>'+modes[m][2]+'</small><span class="count">'+pool.filter(([i])=>done.includes(i)).length+' / '+pool.length+'</span></div>'
+ const steps=r>=1000?[[r]]:poolFor(m)
+ let h='<div class="steps">'+steps.map(([id],i)=>'<span class="'+(id===r?'now':s.completed.includes(id)?'past':'')+'">'+(id===r?'Runde '+(i+1):icon(s.completed.includes(id)?'check':'lock-simple'))+'</span>').join('')+'</div>'
+ if(tryAgain)return h+'<h2>'+esc(s.prompt)+'</h2>'+submitBox()+go('restore','Zurück','arrow-left','plain')
  if(m!=='finish'||s.answer||judge)h+='<h2>'+esc(s.prompt)+'</h2>'
- if(!s.answer&&!judge&&!voted)h+=lesson()
+ if(!s.answer&&!judge&&!voted&&!sample&&(!ai||s.quiz.guess==null))h+=lesson()
  if(ai){
   const q=s.quiz
   if(q.guess==null)return h+'<div id="quiz">'+ballot(q.options,'prefer','1 / 2 · Welche Line gefällt dir besser?')+'</div>'
-  h+='<div class="result reveal"><small>Auflösung</small><h3>'+(q.guess===q.side?'Richtig! +10 XP':'Knapp daneben')+'</h3><p>'+icon('robot')+' KI · '+esc(q.options[q.side])+'</p><p>'+icon('user')+' '+esc(q.source)+' · '+esc(q.options[1-q.side])+'</p></div>'+nextButton(pool,done)
+  h+='<div class="result reveal animate__animated animate__flipInY"><small>'+s.aiRun+' in Folge</small><h3>'+(q.guess===q.side?'Richtig! +10 XP':'Knapp daneben')+'</h3><p>'+icon('robot')+' KI · '+esc(q.options[q.side])+'</p><p>'+icon('user')+' '+esc(q.source)+' · '+esc(q.options[1-q.side])+'</p></div>'+nextButton(pool,done)
   if(!writing&&!s.answer)return h+go('write','Eigene Line beisteuern','pencil-line','plain')
  }
  if(!s.answer&&!judge&&(m!=='battle'||writing||voted)){
   if(m==='hard')h+=s.left>0?'<div class="clock"><b id="seconds"></b></div>':go('timer','Sprint starten · 30 s','timer','sprint')
   if(m==='hard')h+='<details><summary>Tipp anzeigen</summary><p>Versuch ein Ende wie „'+esc(s.clue)+'“.</p></details>'
-  if(m==='artist')h+='<p class="locked">'+icon('lock-key')+(r>=1000?'SadiQs Antwort':'Beispiel der Redaktion')+' · noch geheim</p><p>'+esc(s.hint)+'</p>'
-  if(m==='finish')h+=go('beat','Beat · 96 BPM','play','sprint')
-  if(voted&&!writing)h+=verdict()+nextButton(pool,done)
+  if(m==='artist'&&r===0)h+='<p>Sprich „Zero“ wie „Ziro“.</p>'
+  if(m==='finish')h+='<div class="wave">'+Array.from({length:36},(_,i)=>'<i style="height:'+(20+Math.abs(Math.sin(i*12))*80)+'%;animation-delay:-'+i*41+'ms"></i>').join('')+'</div>'+go('beat','Beat · 96 BPM','play','sprint')
+  if(voted&&!writing)return h+verdict()+nextButton(pool,done)+go('write','Selbst schreiben','pencil-line','plain')
+  if(s.completed.includes(r)&&!ai)h+=nextButton(pool,done)
   return h+submitBox()+(!ai&&!voted?go('judge','Nur abstimmen','scales','plain'):'')
  }
  if(s.answer){
   h+='<div class="result reveal"><small>Dein Beitrag · +'+s.points+' XP</small><h3>'+esc(s.answer)+'</h3>'+quality(s.match)+'</div>'
-  if(!ai)h+='<div class="unlocked"><small>'+icon('lock-key-open')+(r>=1000&&m==='artist'?'SadiQs Antwort':'Beispiel der Redaktion')+'</small><h3>'+esc(s.example)+'</h3></div>'
-  h+='<p class="sub">'+s.feedback[0]+' Duelle · '+s.feedback[1]+' Stimmen für Klang · '+s.feedback[2]+' für Kreativität</p><div class="action">'+go('share','Story teilen','share-network')+go('save','PNG speichern','download-simple')+'</div>'
+  if(m==='hard'&&s.match?.count>=2)h+='<h3 class="earned animate__animated animate__tada">'+icon('lock-key-open')+' Geknackt!</h3>'
+  if(!ai)h+='<div class="unlocked"><small>'+icon('lock-key-open')+(r>=1000&&m==='artist'?'SadiQs Antwort':'Hausreim')+'</small><h3>'+esc(s.example)+'</h3></div>'
+  h+=(s.feedback[0]?'<p class="sub">'+s.feedback[0]+' Duelle · '+s.feedback[1]+' Stimmen für Klang · '+s.feedback[2]+' für Kreativität</p>':'')+'<div class="action">'+go('share','Story teilen','share-network')+go('save','PNG speichern','download-simple')+'</div>'
   if(ai)return h
   if(!voted&&!judge)return h+nextButton(pool,done)+go('judge','Jetzt abstimmen · +5 XP','scales','plain')
  }
@@ -191,7 +240,7 @@ function profile(rank){
  return '<small>'+esc(s.name)+'</small><h2>'+(rank?'Arena Liga':'Dein Profil')+'</h2><div class="stats">'+[[s.xp,'XP'],[level,'Level'],[s.done.length,'Beiträge']].map(([n,k])=>'<div class="stat"><strong>'+n+'</strong><span>'+k+'</span></div>').join('')+'</div><div class="track"><span style="width:'+s.xp%100+'%"></span></div><p class="sub">'+(100-s.xp%100)+' XP bis Level '+(level+1)+'</p>'+
  '<label><input id="public" type="checkbox" '+(s.public?'checked':'')+'>Mein Kürzel und meine XP in der Liga anzeigen</label>'+
  (rank?'<h3 style="margin-top:20px">Top 20 · Gesamtwertung</h3>'+(s.leaders.map(([name,x],i)=>'<div class="row place"><b>'+(i+1)+'</b><strong>'+esc(name)+'</strong><span class="count">'+x+' XP</span></div>').join('')||'<p>Noch keine öffentlichen Profile.</p>'):
- '<div class="panel"><h3>Studio Pro · Preisidee</h3><p>Erweiterte Filter und Projektversionen für 5,99 € im Monat. Unverbindlich, kein Abo.</p><label><input id="pro" type="checkbox" '+(s.pro?'checked':'')+'>Daran hätte ich Interesse.</label></div>')+go(1,'Zur Arena','arrow-left','primary')
+ '<div class="panel"><h3>Studio Pro · Preisidee</h3><p>Erweiterte Filter und Projektversionen für 5,99 € im Monat. Unverbindlich, kein Abo.</p><label><input id="pro" type="checkbox" '+(s.pro?'checked':'')+'>Daran hätte ich Interesse.</label></div>')+go('arena','Zur Arena','arrow-left','primary')
 }
 function admin(){
  if(!s.admin)return '<small>Regie</small><h2>Redaktion</h2><p>Nur für bestehende Administratorkonten.</p><form id="login"><input name="identity" aria-label="Konto" autocomplete="username" required placeholder="Benutzername"><input type="password" name="password" autocomplete="current-password" required placeholder="Passwort"><button class="primary">Anmelden</button></form>'
@@ -205,10 +254,18 @@ function paint(){
  stopBeat()
  const page=path()
  $('#points span').textContent=s.xp+' XP'
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel',b.dataset.path===(page==='rank'?'rank':'')))
+ avatar=Number(read('avatar'))||0
+ if(avatar&&!cleared(games[avatar-1]))avatar=0
+ document.body.className=inGame()?'playing '+s.mode:'hub'
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel',b.dataset.path===page))
+ if(!inGame())return hub(page)
+ if(games.includes(s.mode)&&s.round<1000)write('last',s.mode)
+ shelf.innerHTML=''
  banner(s.mode)
- article.innerHTML=page==='admin'?admin():['me','rank'].includes(page)?profile(page==='rank'):roundHTML()
- menu();activate();timer()
+ article.innerHTML=roundHTML()
+ if(!tryAgain&&s.completed.includes(s.round)&&s.mode!=='ai'&&s.answer)article.insertAdjacentHTML('beforeend',go('practiceAgain','Privat wiederholen','arrow-clockwise','plain'))
+ activate();timer()
+ if(sample)article.querySelector('.result')?.scrollIntoView({block:'nearest'})
  if(lastMode!==s.mode){pulse(cover);lastMode=s.mode}
  if(fx&&window.Motion){
   const cards=article.querySelectorAll('.votes button')
@@ -229,7 +286,7 @@ document.addEventListener('submit',async e=>{
  const form=e.target
  if(form.id==='submission'){
   preview=form.querySelector('input').value.trim()
-  if(e.submitter?.id==='train')return load({action:'practice',answer:preview})
+  if(tryAgain||e.submitter?.id==='train')return load({action:'practice',answer:preview})
   $('#entryText').textContent=preview
   $('#reuse').checked=false
   $('#consent').showModal();cue('flip');pulse($('#consent'))
@@ -308,7 +365,21 @@ document.addEventListener('click',e=>{
    cue('beat');b.innerHTML=icon('pause')+' Beat stoppen';b.classList.add('jam')
    beatID=setInterval(()=>pulse(b),625);return
  }
- if(a==='rank')return nav('rank')
+ if(a==='rank'||a==='arena'||a.startsWith('end-')){
+  if(a.startsWith('end-'))cue('win')
+  return nav(a)
+ }
+ if(a==='practiceAgain'||a==='restore'){tryAgain=a==='practiceAgain';sample=null;preview='';paint();return}
+ if(a==='install'){
+  if(installEvent){installEvent.prompt();installEvent=null}
+  else $('#installHelp').textContent='Im Browsermenü oder über Teilen „Zum Home-Bildschirm“ wählen.'
+  return
+ }
+ if(a.startsWith('face')){
+  const i=+a.slice(4)
+  if(i&&!cleared(games[i-1]))return error('Schließe '+modes[games[i-1]][0]+' ab.')
+  write('avatar',i);paint();cue('win');return
+ }
  if(a==='retry')return load({},true)
  if(a==='judge')return load({action:'judge'})
  if(a==='back'){judge=false;paint();return}
@@ -333,9 +404,24 @@ document.addEventListener('click',e=>{
  if(e.target.closest('summary'))cue('flip')
  if(e.target.closest('#submission button,#info,#points,[data-go],[data-path]'))cue('pick')
 },true)
+let swipe
+article.addEventListener('touchstart',e=>{
+ const row=e.target.closest('#quiz .votes')
+ swipe=row?[row,e.touches[0].clientX,e.touches[0].clientY]:null
+},{passive:true})
+article.addEventListener('touchend',e=>{
+ if(!swipe||!swipe[0].isConnected)return
+ const [row,x,y]=swipe,dx=e.changedTouches[0].clientX-x
+ swipe=null
+ if(Math.abs(dx)>55&&Math.abs(e.changedTouches[0].clientY-y)<35){
+   if(e.cancelable)e.preventDefault()
+   row.children[dx>0?1:0].click()
+ }
+},{passive:false})
 window.onhashchange=()=>{scrollTo(0,0);load()}
 if(fx)document.addEventListener('pointerdown',e=>{
  const b=e.target.closest('button:not(.card)')
  if(b&&window.Motion)Motion.animate(b,{scale:[.95,1]},{duration:.21})
 })
 load({},true)
+
