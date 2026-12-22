@@ -3,6 +3,7 @@
 Original keyword inventory; no song lyrics. Generated/anchor forms are always
 approximate, never promote them to the independently vetted German API index.
 """
+from rhyme_lexicon import RAP_READINGS, vowel_chain
 import json
 import re
 import unicodedata
@@ -62,7 +63,7 @@ def extend(path, groups, inventory, phonemize, tail, syllables):
         if prev is not None and not (len(prev)>3 and prev[3]):
             preserved += 1
             continue
-        phonetic = RAP_IPA.get(key) or phonemize(word, voice)
+        phonetic = RAP_READINGS.get(key) or RAP_IPA.get(key) or phonemize(word, voice)
         if not phonetic:
             phonetic = phonemize(word, "de")
         rhyme_key = tail(phonetic) if phonetic else ""
@@ -80,6 +81,9 @@ def extend(path, groups, inventory, phonemize, tail, syllables):
         # The 4th field marks estimated pronunciation. 5th is editorial category.
         count = max(1, syllables(phonetic)) if phonetic else (prev[2] if prev else 1)
         row = [prev[0] if prev else word,group,count,1,category]
+        chain=vowel_chain(phonetic) if phonetic else ""
+        if not chain and prev and len(prev)>5:chain=prev[5]
+        row.append(chain)
         if i is None:
             by_word[key] = len(rows)
             rows.append(row)
@@ -89,6 +93,7 @@ def extend(path, groups, inventory, phonemize, tail, syllables):
             # was intentionally supplied. Preserve other existing group IDs.
             if not anchor and key not in RAP_IPA and voice == "de":
                 row[1:3] = prev[1:3]
+                if len(prev)>5:row[5]=prev[5]
             rows[i] = row
             updated += 1
     missing = [w for w in REQUIRED if normalize(w) not in by_word]
