@@ -64,3 +64,20 @@ class TestArena(unittest.TestCase):
         h.headers['Cookie']+='; rf_session='+p.new_session(1)
         p.handle(h)
         self.assertEqual(h.send_json.call_args.args[0],200)
+ def test_cold_start(self):
+    q=self.call('x',round=10)[1]['quiz']
+    self.assertIsNone(q['source'])
+    self.assertEqual(len(q['options']),2)
+    a=self.call('x','guess',round=10,choice=0,guess=1)[1]
+    self.assertIn('Heine',a['quiz']['source'])
+    self.assertIn(10,a['solved'])
+    b=self.call('x',round=3)[1]
+    c=self.call('x','vote',round=3,pair=b['pair'],sound=1,creative=1)[1]
+    self.assertEqual(c['verdict'],[b['options'][1]]*2)
+ def test_sprint(self):
+    r=20+arena.hard()[0]
+    self.assertGreater(self.call('x','timer',round=r)[1]['left'],28)
+    from unittest.mock import patch
+    with patch.object(arena,'evaluate',return_value={'count':2}):
+        self.assertEqual(self.call('x','submit',answer='Zwei Laute',round=r,battle=True)[1]['points'],24)
+        self.assertEqual(self.call('y','submit',answer='Andere Laute',round=r,battle=True)[1]['points'],14)

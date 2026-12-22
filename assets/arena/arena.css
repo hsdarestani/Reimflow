@@ -68,3 +68,22 @@ header{height:68px;margin-bottom:16px;gap:6px}.brand{font-size:21px}.brand i{fon
 @media(max-width:520px){.brand{font-size:0;gap:0}.brand i{font-size:31px}#points i{font-size:15px}nav a i{font-size:13px}.stat{padding:12px}.stats{gap:6px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .tabs{overflow-x:auto}.tabs button{min-width:76px}.letters{flex-wrap:wrap}
+#audio{margin-left:auto;background:none;padding:6px;color:var(--v)}nav{margin-left:auto}
+.guide,.locked,.sprint,.lyrics,.unlocked{margin:14px 0;padding:13px;border-radius:12px;background:#282331}
+summary{cursor:pointer;color:var(--v);font-weight:bold;font-size:15px}summary i,.locked i,.unlocked i{margin-right:9px}
+.guide summary{display:flex;align-items:center}.guide summary i:last-child{margin-left:auto}
+.guide p{margin-bottom:0;font-size:14px}.locked{background:transparent;border:1px dashed #5e566a}
+.lyrics{border-left:4px solid #51ece5;background:#162323}.lyrics h3{margin:6px 0 15px;font-size:30px}
+#liveLine,.jam{color:#51ece5}.sprint{border:1px solid #675484;width:100%}
+.clock{padding:10px 0;font:24px Tall;color:#ffac53;border-bottom:5px solid transparent;background:linear-gradient(90deg,#ff9823 var(--remaining),#363238 0) bottom left/100% 5px no-repeat}
+.votes{position:relative;gap:14px}.votes:after{content:"VS";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-12deg);background:var(--l);color:#111;padding:6px;border-radius:50%;font:17px Poster;pointer-events:none}
+.votes button{padding:15px;min-height:130px;font:23px Tall;border:1px solid #6b5491;background:linear-gradient(145deg,#392c52,#1b1821)}
+.votes button+button{background:linear-gradient(215deg,#38461c,#171b15);border-color:#657934}
+.votes button[aria-pressed=true]{background:var(--l);color:black}
+.votes b{display:block;font:32px Poster;margin-bottom:8px}.votes button+button b{color:var(--l)}.votes button[aria-pressed=true] b{color:#111}
+.unlocked{border-left:4px solid var(--l)}.unlocked h3{margin-top:7px}.result .medal{font-size:20px}
+#play>.primary,#submission button,#approval button{width:100%;margin-top:7px}
+#submission{gap:4px}#train{padding:13px}#entryText{overflow-wrap:anywhere}
+@media(max-width:520px){header{gap:3px}nav button,nav a{padding:6px 5px}#points{gap:3px;padding:5px}#audio{padding:4px}.votes button{font-size:20px}#cover{height:clamp(146px,41vw,215px)}}
+@media(max-width:360px){#points i,nav i{display:none}.brand i{font-size:23px}}
+#play{overflow-x:clip}.jam{box-shadow:0 0 0 2px #51ece5 inset}.guide[open] p{animation:fadeIn .3s ease}#submission .result h3{color:var(--l)}

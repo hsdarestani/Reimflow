@@ -88,24 +88,27 @@ def tally(db,eid):
     return db.execute("""SELECT count(*),coalesce(sum(sound=?),0),coalesce(sum(creative=?),0) FROM arena_votes
       WHERE (a=? OR b=?) AND sound IS NOT NULL""",(eid,)*4).fetchone()
 
+CLASSICS={9:("Kaum einen Hauch","Goethe · Ein Gleiches"),10:("Ewig verlor’nes Lieb! Ich grolle nicht.","Heine · Ich grolle nicht"),11:("Wer reitet so spät durch Nacht und Wind?","Goethe · Erlkönig")}
+
 def quiz(db,user,rnd,action,data):
     if rnd not in AI_LINES:return {}
-    pick=db.execute("""SELECT q.eid,side,guess,choice,e.answer FROM arena_quiz q JOIN arena_entries e
-       ON q.eid=e.id WHERE q.uid=? AND q.rnd=? AND e.state IN ('game','approved')""",(user,rnd)).fetchone()
+    pick=db.execute("""SELECT q.eid,side,guess,choice,e.answer FROM arena_quiz q LEFT JOIN arena_entries e
+       ON q.eid=e.id WHERE q.uid=? AND q.rnd=? AND (q.eid=-1 OR e.state IN ('game','approved'))""",(user,rnd)).fetchone()
     if not pick:
         if action=='guess':raise ValueError
         db.execute("DELETE FROM arena_quiz WHERE uid=? AND rnd=?",(user,rnd))
         pick=db.execute("""SELECT id,abs(random()%2),NULL,NULL,answer FROM arena_entries
         WHERE rnd=? AND participant<>? AND state IN ('game','approved') ORDER BY random() LIMIT 1""",(rnd,user)).fetchone()
-        if not pick:return {}
+        if not pick:pick=(-1,secrets.randbelow(2),None,None,None)
         db.execute("INSERT INTO arena_quiz VALUES(?,?,?,?,NULL,NULL)",(user,rnd,pick[0],pick[1]))
     eid,side,guess,choice,word=pick
+    if eid==-1:word=CLASSICS[rnd][0]
     ai=next(x for x in AI_LINES[rnd] if x.casefold()!=word.casefold())
     if action=='guess':
         if guess is not None or data.get('choice') not in (0,1) or data.get('guess') not in (0,1):raise ValueError
         guess,choice=data['guess'],data['choice']
         db.execute("UPDATE arena_quiz SET guess=?,choice=? WHERE uid=? AND rnd=?",(guess,choice,user,rnd))
-    return dict(quiz=dict(options=[word,ai] if side else [ai,word],guess=guess,side=side if guess!=None else None))
+    return dict(quiz=dict(source=(CLASSICS[rnd][1] if eid==-1 else 'Community') if guess is not None else None,options=[word,ai] if side else [ai,word],guess=guess,side=side if guess!=None else None))
 
 def manage(db,data):
     action=data['action']
@@ -136,6 +139,7 @@ def manage(db,data):
 
 def setup(db):
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS arena_timer(uid TEXT,rnd INTEGER,start REAL,PRIMARY KEY(uid,rnd));
     CREATE TABLE IF NOT EXISTS arena_entries(
       id INTEGER PRIMARY KEY, rnd INTEGER, participant TEXT, answer TEXT, folded TEXT,
       consent INTEGER, created INTEGER, state TEXT DEFAULT 'game',
@@ -161,7 +165,10 @@ def game(db,user,data,deck):
     rnd=data.get("round",0)
     if type(rnd)!=int or rnd not in deck:raise ValueError
     mode,prompt,example,alt,hint=deck[rnd]
-    if action=='profile':
+    if action=='timer':
+        if mode!='hard':raise ValueError
+        db.execute("INSERT OR REPLACE INTO arena_timer VALUES(?,?,?)",(user,rnd,time.time()))
+    elif action=='profile':
         db.execute("INSERT INTO arena_players VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET public=excluded.public,pro=excluded.pro",(user,int(data.get('public') is True),int(data.get('pro') is True)))
     elif action in ("submit","practice"):
         answer=" ".join(unicodedata.normalize("NFC",str(data.get("answer",""))).split())
@@ -176,10 +183,14 @@ def game(db,user,data,deck):
             genre=data.get('genre','Offen')
             if genre not in ('Offen','Drill','Trap','Battle','Boom Bap'):raise ValueError
             m=evaluate(prompt,answer) or {}
-            db.execute("INSERT INTO arena_meta VALUES(?,?,?,?,?,1)",(cur.lastrowid,prompt,genre,json.dumps(m,ensure_ascii=False),10+min(5,m.get("count",0))*2))
+            bonus=0
+            if mode=='hard' and m.get('count',0)>=2 and db.execute("SELECT 1 FROM arena_timer WHERE uid=? AND rnd=? AND start>=?",(user,rnd,time.time()-30)).fetchone():
+                bonus=10
+            db.execute("INSERT INTO arena_meta VALUES(?,?,?,?,?,1)",(cur.lastrowid,prompt,genre,json.dumps(m,ensure_ascii=False),10+bonus+min(5,m.get("count",0))*2))
         except sqlite3.IntegrityError:
             return 409,{"error":"Schon eingereicht. Versuch eine neue Idee oder lade die Runde neu."}
     elif action=="erase":
+        db.execute("DELETE FROM arena_timer WHERE uid=?",(user,))
         db.execute("DELETE FROM arena_players WHERE uid=?",(user,))
         db.execute("DELETE FROM arena_quiz WHERE uid=? OR eid IN (SELECT id FROM arena_entries WHERE participant=?)",(user,user))
         db.execute("DELETE FROM arena_uses WHERE uid=? OR id IN (SELECT id FROM arena_entries WHERE participant=?)",(user,user))
@@ -192,13 +203,20 @@ def game(db,user,data,deck):
     votes=db.execute("SELECT rnd FROM arena_votes WHERE participant=? AND sound IS NOT NULL",(user,)).fetchall()
     out=dict(round=rnd,prompt=prompt,hint=hint,done=[x[0] for x in mine],voted=[x[0] for x in votes])
     own=next((x for x in mine if x[0]==rnd),None)
+    if mode=='hard':
+        t=db.execute("SELECT start FROM arena_timer WHERE uid=? AND rnd=?",(user,rnd)).fetchone()
+        out['left']=max(0,t[0]+30-time.time()) if t else 0
+        out['clue']=alt
     if own:
         entry_id=db.execute("SELECT id FROM arena_entries WHERE participant=? AND rnd=?",(user,rnd)).fetchone()[0]
+        out['points']=(db.execute("SELECT points FROM arena_meta WHERE id=?",(entry_id,)).fetchone() or (10,))[0]
         out.update(answer=own[1],reuse=bool(own[2]),example=example,match=evaluate(prompt,own[1]),feedback=tally(db,entry_id))
     if mode=='ai':
+        out['solved']=[x[0] for x in db.execute("SELECT rnd FROM arena_quiz WHERE uid=? AND guess IS NOT NULL",(user,))]
         out.update(quiz(db,user,rnd,action,data))
+        if action=="guess":out["solved"].append(rnd)
         return 200,out
-    if not own and action not in ('vote','report','judge'):return 200,out
+    if not own and mode!='battle' and action not in ('vote','report','judge'):return 200,out
     def pair():
         return db.execute("SELECT a,b,sound FROM arena_votes WHERE rnd=? AND participant=?",(rnd,user)).fetchone()
     def entry(i):
@@ -222,6 +240,8 @@ def game(db,user,data,deck):
             v=pair()
     if v and v[2]!=None:
         out["practice"]=max(v[:2])<0
+        creative=db.execute("SELECT creative FROM arena_votes WHERE participant=? AND rnd=?",(user,rnd)).fetchone()[0]
+        out['verdict']=[entry(v[2]),entry(creative)]
         return 200,out
     if v and not all(entry(i) for i in v[:2]):
         db.execute("DELETE FROM arena_votes WHERE rnd=? AND participant=?",(rnd,user))
@@ -231,7 +251,7 @@ def game(db,user,data,deck):
         ON (v.a=e.id OR v.b=e.id) AND v.sound IS NOT NULL WHERE e.rnd=? AND e.participant<>?
         AND e.state IN ('game','approved') GROUP BY e.id ORDER BY count(v.sound),random() LIMIT 2""",(rnd,user))]
         for i in [-1,-2,-3]:
-            if i==-1 and not own:continue
+            if i==-1 and not own and mode=="artist":continue
             if len(ids)==2:break
             if entry(i).casefold() not in [own[1].casefold() if own else '']+[entry(j).casefold() for j in ids]:ids.append(i)
         secrets.SystemRandom().shuffle(ids)

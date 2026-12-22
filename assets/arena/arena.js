@@ -33,11 +33,19 @@ async function load(data={},init=false){
    else if(a==='practice')sample=await post({...data,round:num()})
    else if(!init||num())s=await post({round:num(),...data})
    if(a!=='practice')sample=null
-   if(a!=='judge'&&a!=='report')judge=false
-   if(a==='judge')judge=true
+   if(!['judge','report'].includes(a))judge=false
+   if(!a||a==='erase'){writing=false;preview=''}
+   if(a==='judge'||a==='report')judge=true
    choice=null
    paint()
-   if(fx&&['submit','vote','guess'].includes(a))window.confetti?.({particleCount:62,spread:85,origin:{y:.63},colors:['#d0ff17','#b788ff','#ffffff'],disableForReducedMotion:true})
+   let win=a==='submit'||a==='vote'||a==='guess'&&s.quiz.guess===s.quiz.side
+   if(a==='practice')cue(sample.match?.count?'reveal':'miss')
+   else if(a==='guess')cue(win?'win':'miss')
+   else if(a==='submit')cue(s.mode==='artist'?'reveal':'win')
+   else if(a==='vote')cue('win')
+   else if(a==='timer')cue('bell')
+   else if(a!=='erase'&&!init)cue(({battle:'clash',ai:'bot',finish:'flip',hard:'lock',artist:'opening',daily:'bell'})[s.mode])
+   if(fx&&win)window.confetti?.({particleCount:62,spread:85,origin:{y:.63},colors:['#d0ff17','#b788ff','#ffffff'],disableForReducedMotion:true})
  }catch(e){error(e.message);if(!s)article.innerHTML=go('retry','Erneut laden')}
  finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);if(prev!==path())load()}
 }
@@ -62,6 +70,7 @@ function menu(){
  document.querySelectorAll('.card').forEach(e=>e.vanillaTilt?.destroy())
  shelf.innerHTML='<div class="row"><h3>Spielmodi</h3>'+go(100001+s.day,'Daily Drop','calendar-blank','daily')+'</div><div class="rail">'+Object.keys(modes).slice(0,5).map(k=>{
    const pool=s.deck.filter(x=>x[1]===k).sort((a,b)=>b[0]-a[0])
+   pool.sort((a,b)=>(b[0]>=1000?b[0]:-b[0])-(a[0]>=1000?a[0]:-a[0]))
    const task=pool.find(x=>!s.voted.includes(x[0])&&(k!=='ai'||!s.done.includes(x[0])))||pool[0]
    return '<button data-go="'+(task[0]+1)+'" class="card '+(k===s.mode&&!['me','rank','admin'].includes(path())?'chosen':'')+'">'+art(k)+'<div class="shade"></div>'+icon(modes[k][1])+'<span>'+modes[k][0]+'</span></button>'
  }).join('')+'</div>'
@@ -75,47 +84,107 @@ function matches(m){
 function ballot(options,kind,q){
  return '<p>'+q+'</p><div class="votes" data-kind="'+kind+'">'+options.map((v,i)=>'<button data-idx="'+i+'" aria-pressed="false"><b>'+(i?'B':'A')+'</b>'+esc(v)+'</button>').join('')+'</div>'
 }
+let muted=false,clock,beatID,writing=false,preview='',lastMode=''
+try{muted=localStorage.rfMute==='1'}catch{}
+const sounds={}
+function cue(name){
+ if(muted||!window.Howl||document.hidden)return
+ const track=sounds[name]??=new Howl({src:[name+'.wav'],loop:name==='beat',volume:name==='beat'?.34:.46})
+ track.stop();track.play()
+}
+function soundIcon(){
+ $('#audio').innerHTML=icon(muted?'speaker-slash':'speaker-high')
+ $('#audio').setAttribute('aria-label',muted?'Ton einschalten':'Ton ausschalten')
+}
+soundIcon()
+function stopBeat(){
+ clearInterval(beatID);sounds.beat?.stop()
+ const b=$('[data-go=beat]')
+ if(b){b.innerHTML=icon('play')+' Beat · 96 BPM';b.classList.remove('jam')}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBeat()})
+function pulse(el){
+ if(fx&&el&&window.Motion)Motion.animate(el,{scale:[.91,1.04,1],opacity:[.45,1,1]},{duration:.36})
+}
+function timer(){
+ clearInterval(clock)
+ if(!$('#seconds'))return
+ let end=performance.now()+s.left*1000,last
+ function step(){
+  const target=$('#seconds')
+  if(!target)return clearInterval(clock)
+  let left=Math.max(0,Math.ceil((end-performance.now())/1000))
+  if(left===last)return
+  last=left;target.textContent=left?left+' s':'Zeit um · ohne Bonus weiterspielen'
+  target.parentNode.style.setProperty('--remaining',left/30*100+'%')
+  if(left<=5){cue(left?'tick':'miss');pulse(target)}
+  if(!left)clearInterval(clock)
+ }
+ clock=setInterval(step,160);step()
+}
+const lessons={
+ artist:['microphone-stage','Versteckter Reim','Reime auf den Begriff. Nach deinem Battle-Beitrag öffnet sich die Antwort.'],
+ battle:['sword','Du bist die Jury','Wähle erst den besseren Klang, dann die kreativere Line. Danach bist du dran.'],
+ hard:['lock-key-open','Knack das Schloss','Triff zwei Endvokale in 30 Sekunden für +10 Bonus-XP. Du kannst auch ohne Zeitdruck spielen.'],
+ finish:['music-notes','Deine zweite Zeile','Starte den Beat und antworte mit einer Zeile, die sich auf das letzte Wort reimt.'],
+ ai:['robot','Zwei Lines, eine KI','Wähle deinen Favoriten. Tippe danach auf die KI. Für die richtige Antwort gibt’s 10 XP.'],
+ daily:['calendar-blank','Ein Tag, ein Reim','Finde deinen Reim, bevor um 00:00 UTC der nächste Begriff kommt.']}
+function lesson(){
+ const [pic,title,desc]=lessons[s.mode]
+ let seen=false
+ try{seen=sessionStorage['seen'+s.mode];sessionStorage['seen'+s.mode]='1'}catch{}
+ return '<details class="guide" '+(seen?'':'open')+'><summary>'+icon(pic)+title+icon('question')+'</summary><p>'+desc+'</p></details>'
+}
+function quality(m){
+ const n=m?.count||0
+ return '<h3>'+(n>=2?'Starker Mehrfachtreffer!':n?'Ein Endvokal passt!':m?'Noch kein Treffer':'Aussprache unklar')+'</h3><p>'+(n?n+' Vokale stimmen vom Ende her überein.':m?'Das Ende klingt anders. Versuch ein Wort mit dem gleichen letzten Vokal.':'Probiere eine andere Schreibweise.')+'</p>'+(m?'<details><summary>Klang im Detail</summary><small>Vorlage</small>'+matches(m).replace('</div><div class="letters">','</div><small>Dein Reim</small><div class="letters">')+'</details>':'')
+}
 function submitBox(){
- return '<form id="submission"><input type="text" aria-label="Dein Reim" required placeholder="'+(s.mode==='finish'?'Deine nächste Zeile …':'Dein Reim …')+'" maxlength="60" minlength="2" autocomplete="off" value="'+esc(sample?.answer)+'">'+
- (sample?'<div class="result"><small>Training · nicht gespeichert</small>'+matches(sample.match)+'</div>':'')+
- '<label><input id="battle" type="checkbox">Im Battle mitspielen und meinen eigenen Text anonym zeigen.</label><div id="license" hidden><label><input id="reuse" type="checkbox">Auch für die öffentliche Reimsuche freigeben (optional).</label><select aria-label="Rapstil" id="genre">'+['Offen','Drill','Trap','Battle','Boom Bap'].map(x=>'<option>'+x+'</option>').join('')+'</select></div><button type="submit" class="primary">'+icon('waveform')+'Reim testen</button></form>'
+ let finish=s.mode==='finish'
+ return '<form id="submission">'+(finish?'<div class="lyrics"><small>01 / Vorlage</small><h3>'+esc(s.prompt)+'</h3><small>02 / Deine Line</small><h3 id="liveLine">'+esc(sample?.answer||preview||'…')+'</h3></div>':'')+
+ '<input type="text" aria-label="Dein Reim" required placeholder="'+(finish?'Schreib die zweite Zeile …':'Dein Reim auf '+esc(s.prompt.split(' ').pop())+' …')+'" maxlength="60" minlength="2" autocomplete="off" value="'+esc(sample?.answer||preview)+'">'+
+ (sample?'<div class="result"><small>Privates Training · keine XP</small>'+quality(sample.match)+go('again','Noch mal','arrow-counter-clock','plain')+'</div>':'')+
+ '<button type="submit" class="primary">'+icon('microphone-stage')+(finish?'Line performen':'Ins Battle')+'</button><button type="submit" id="train" class="plain">'+icon('headphones')+'Privat testen · ohne Speichern</button></form>'
+}
+function nextButton(pool,done){
+ let next=pool.find(x=>x[0]!==s.round&&!done.includes(x[0]))
+ return next?go(next[0]+1,'Nächste Runde','arrow-right','primary'):go('rank','Zur Liga','trophy','primary')
 }
 function roundHTML(){
- const r=s.round,ai=s.mode==='ai',voted=s.voted.includes(r)
- const pool=s.deck.filter(x=>x[1]===s.mode&&(s.mode!=='daily'||x[0]===r))
- let h='<div class="tabs">'+pool.map(([id],i)=>go(id+1,'Runde '+(i+1),s.voted.includes(id)?'checks':s.done.includes(id)?'check':'',id===r?'on':'')).join('')+'</div>'
- h+='<div class="row"><small>'+modes[s.mode][2]+'</small><span class="count">'+(s.done.filter(x=>pool.some(t=>t[0]===x)).length)+' / '+pool.length+'</span></div><h2>'+esc(s.prompt)+'</h2>'
- if(!s.answer&&!judge){
-   if(voted)h+='<p class="medal">Stimme gezählt · +5 XP</p>'
-   if(ai&&s.quiz&&s.quiz.guess==null)return h+aiHTML()
-   h+='<p>'+esc(s.hint)+'</p>'
-   if(ai)h+=s.quiz?aiHTML():'<p class="sub">Noch kein fremder Beitrag. Gib den ersten Reim ab oder probiere eine andere Runde.</p>'
-   h+=submitBox()+'<div class="row"><span class="sub">Training ohne Speicherung</span>'+(!ai&&!voted?go('judge','Nur abstimmen','scales','plain'):'')+'</div>'
-   return h
+ const r=s.round,m=s.mode,ai=m==='ai',voted=s.voted.includes(r),pool=s.deck.filter(x=>x[1]===m),done=ai?s.solved:m==='battle'?[...new Set([...s.done,...s.voted])]:s.done
+ let h='<div class="tabs">'+pool.map(([id],i)=>go(id+1,'Runde '+(i+1),done.includes(id)?'check':'',id===r?'on':'')).join('')+'</div>'
+ h+='<div class="row"><small>'+modes[m][2]+'</small><span class="count">'+pool.filter(([i])=>done.includes(i)).length+' / '+pool.length+'</span></div>'
+ if(m!=='finish'||s.answer||judge)h+='<h2>'+esc(s.prompt)+'</h2>'
+ if(!s.answer&&!judge&&!voted)h+=lesson()
+ if(ai){
+  const q=s.quiz
+  if(q.guess==null)return h+'<div id="quiz">'+ballot(q.options,'prefer','1 / 2 · Welche Line gefällt dir besser?')+'</div>'
+  h+='<div class="result reveal"><small>Auflösung</small><h3>'+(q.guess===q.side?'Richtig! +10 XP':'Knapp daneben')+'</h3><p>'+icon('robot')+' KI · '+esc(q.options[q.side])+'</p><p>'+icon('user')+' '+esc(q.source)+' · '+esc(q.options[1-q.side])+'</p></div>'+nextButton(pool,done)
+  if(!writing&&!s.answer)return h+go('write','Eigene Line beisteuern','pencil-line','plain')
+ }
+ if(!s.answer&&!judge&&(m!=='battle'||writing||voted)){
+  if(m==='hard')h+=s.left>0?'<div class="clock"><b id="seconds"></b></div>':go('timer','Sprint starten · 30 s','timer','sprint')
+  if(m==='hard')h+='<details><summary>Tipp anzeigen</summary><p>Versuch ein Ende wie „'+esc(s.clue)+'“.</p></details>'
+  if(m==='artist')h+='<p class="locked">'+icon('lock-key')+(r>=1000?'SadiQs Antwort':'Beispiel der Redaktion')+' · noch geheim</p><p>'+esc(s.hint)+'</p>'
+  if(m==='finish')h+=go('beat','Beat · 96 BPM','play','sprint')
+  if(voted&&!writing)h+=verdict()+nextButton(pool,done)
+  return h+submitBox()+(!ai&&!voted?go('judge','Nur abstimmen','scales','plain'):'')
  }
  if(s.answer){
-  h+='<div class="result"><div class="row"><small>Dein Beitrag</small><span class="count">'+(10+2*Math.min(s.match?.count||0,5))+' XP</span></div><h3>'+esc(s.answer)+'</h3>'+matches(s.match)+'</div>'
-  if(!ai)h+='<small>'+(r>=1000&&s.mode==='artist'?'Gastbeitrag von SadiQ':'Beispiel der Redaktion')+'</small><h3>'+esc(s.example)+'</h3>'
-  if(s.feedback[0])h+='<p class="sub">'+s.feedback[0]+' Duelle · '+s.feedback[1]+' Stimmen für Klang · '+s.feedback[2]+' für Kreativität</p>'
+  h+='<div class="result reveal"><small>Dein Beitrag · +'+s.points+' XP</small><h3>'+esc(s.answer)+'</h3>'+quality(s.match)+'</div>'
+  if(!ai)h+='<div class="unlocked"><small>'+icon('lock-key-open')+(r>=1000&&m==='artist'?'SadiQs Antwort':'Beispiel der Redaktion')+'</small><h3>'+esc(s.example)+'</h3></div>'
+  h+='<p class="sub">'+s.feedback[0]+' Duelle · '+s.feedback[1]+' Stimmen für Klang · '+s.feedback[2]+' für Kreativität</p><div class="action">'+go('share','Story teilen','share-network')+go('save','PNG speichern','download-simple')+'</div>'
+  if(ai)return h
+  if(!voted&&!judge)return h+nextButton(pool,done)+go('judge','Jetzt abstimmen · +5 XP','scales','plain')
  }
- if(ai)h+=s.quiz?aiHTML():'<p>Dein Beitrag ist im Spiel. Das Duell startet, sobald eine andere Person mitmacht.</p>'
- else if(!voted){
-   h+='<div class="row" style="margin-top:22px"><h3>Blindes Voting</h3><span class="sub">'+(s.practice?'Übung':s.pair.some(i=>i<0)?'Mit Beispiel':'Community')+'</span></div>'
-   h+=ballot(s.options,'sound','Was klingt passender?')+ballot(s.options,'creative','Was ist kreativer?')
-   h+='<div class="row">'+s.pair.map((id,i)=>id>0?go('report'+i,(i?'B':'A')+' melden','flag','plain'):'').join('')+'</div>'+go('vote','Abstimmen · +5 XP','check','primary')
-   if(judge)h+=go('back','Selbst schreiben','','plain')
- }else h+='<div class="result row"><h3>Stimme gezählt · +5 XP</h3><span class="medal animate__animated animate__tada">'+icon('medal')+'</span></div>'
- if(s.answer)h+='<div class="action">'+go('share','Story teilen','share-network')+go('save','PNG speichern','download-simple')+'</div>'
- if(voted||ai){
-  let next=pool.find(x=>x[0]!==r&&!(ai?s.done:s.voted).includes(x[0]))
-  h+=next?go(next[0]+1,'Nächste Runde','arrow-right','primary'):go('rank','Zur Liga','trophy','primary')
- }
- return h
+ if(voted)return h+verdict()+nextButton(pool,done)
+ h+='<small>'+(s.practice?'Übungsduell':s.pair.some(i=>i<0)?'Duell mit Beispiel':'Community-Duell')+'</small><div id="duelVote">'+ballot(s.options,'sound','1 / 2 · Was klingt passender?')+'</div>'
+ h+='<div class="row">'+s.pair.map((id,i)=>id>0?go('report'+i,(i?'B':'A')+' melden','flag','plain'):'').join('')+'</div>'
+ return h+go('write',s.answer?'Zurück zum Ergebnis':'Selbst schreiben','pencil-line','plain')
 }
-function aiHTML(){
- let q=s.quiz
- if(q.guess!=null)return '<div class="result"><h3>'+(q.guess===q.side?'Richtig · +10 XP':'Aufgelöst')+'</h3><p>KI · '+esc(q.options[q.side])+'</p><p>Community · '+esc(q.options[1-q.side])+'</p></div>'
- return '<div id="quiz">'+ballot(q.options,'prefer','Welcher Reim gefällt dir besser?')+'<p class="sub">Erst entscheiden, dann die KI erraten.</p></div>'
+function verdict(){
+ let [sound,creative]=s.verdict||[]
+ return '<div class="result reveal"><small class="medal">'+icon('medal')+' Dein Urteil · +5 XP</small><h3>'+esc(sound&&sound===creative?'Dein Sieger: '+sound:'Klang: '+(sound||'–')+' / Kreativität: '+(creative||'–'))+'</h3></div>'
 }
 function profile(rank){
  const level=Math.floor(s.xp/100)+1
@@ -133,17 +202,25 @@ function admin(){
  adminView.queue.map(e=>'<div class="panel"><small>'+esc(e.prompt)+' / '+esc(e.genre)+'</small><h3>'+esc(e.answer)+'</h3><p>'+e.votes[0]+' Urteile · Klang '+e.votes[1]+' · Kreativ '+e.votes[2]+'</p>'+matches(JSON.parse(e.chain||'null'))+'<div class="row wrap">'+go('review:blocked:'+e.id,'Sperren')+(e.state==='review'?go('review:game:'+e.id,'Meldung aufheben'):e.reuse&&e.votes[0]>=5?go('review:approved:'+e.id,'Ins Studio'):'')+'</div></div>').join('')
 }
 function paint(){
+ stopBeat()
  const page=path()
  $('#points span').textContent=s.xp+' XP'
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel',b.dataset.path===(page==='rank'?'rank':'')))
  banner(s.mode)
  article.innerHTML=page==='admin'?admin():['me','rank'].includes(page)?profile(page==='rank'):roundHTML()
- menu();activate()
+ menu();activate();timer()
+ if(lastMode!==s.mode){pulse(cover);lastMode=s.mode}
+ if(fx&&window.Motion){
+  const cards=article.querySelectorAll('.votes button')
+  cards.forEach((card,i)=>Motion.animate(card,{x:[i?26:-26,0],rotate:[i?4:-4,0],opacity:[0,1]},{duration:.38}))
+  const stage=$('.unlocked')||$('.reveal')||$('.lyrics')||$('.locked')||$('.sprint')
+  if(stage)stage.classList.add('animate__animated',({artist:'animate__flipInX',finish:'animate__fadeInLeft',hard:'animate__pulse',ai:'animate__zoomIn',battle:'animate__bounceIn'})[s.mode]||'animate__fadeInUp')
+ }
 }
 function vote(kind){return +($('.votes[data-kind="'+kind+'"] [aria-pressed=true]')?.dataset.idx??-1)}
 document.addEventListener('change',e=>{
  const k=e.target.id
- if(k==='battle'){$('#license').hidden=!e.target.checked;$('#submission button').textContent=e.target.checked?'Ins Battle →':'Reim testen'}
+ 
  if(k==='genre')genre=e.target.value
  if(k==='public'||k==='pro')load({action:'profile',public:$('#public').checked,pro:$('#pro')?.checked??s.pro})
 })
@@ -151,8 +228,14 @@ document.addEventListener('submit',async e=>{
  e.preventDefault()
  const form=e.target
  if(form.id==='submission'){
-  const battle=$('#battle').checked
-  load({action:battle?'submit':'practice',battle,genre:$('#genre').value,reuse:battle&&$('#reuse').checked,answer:$('#submission input').value})
+  preview=form.querySelector('input').value.trim()
+  if(e.submitter?.id==='train')return load({action:'practice',answer:preview})
+  $('#entryText').textContent=preview
+  $('#reuse').checked=false
+  $('#consent').showModal();cue('flip');pulse($('#consent'))
+ }else if(form.id==='approval'){
+  $('#consent').close()
+  load({action:'submit',battle:true,genre:$('#genre').value,reuse:$('#reuse').checked,answer:preview})
  }else if(form.id==='create'){
   if(confirm('Aufgabe jetzt veröffentlichen?'))load({...Object.fromEntries(new FormData(form)),confirmed:form.elements.confirmed.checked,action:'create'})
  }else if(form.id==='login'){
@@ -186,6 +269,12 @@ async function story(share){
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b||busy)return
+ if(b.id==='audio'){
+   muted=!muted;try{localStorage.rfMute=muted?'1':'0'}catch{}
+   if(muted){stopBeat();Object.values(sounds).forEach(t=>t.stop())}else cue('opening')
+   soundIcon();return
+ }
+ if(b.id==='cancelEntry')return $('#consent').close()
  if(b.id==='info')return $('#rules').showModal()
  if(b.id==='close')return $('#rules').close()
  if(b.id==='erase'&&confirm('Alle eigenen Arena-Beiträge und Stimmen löschen?'))return load({action:'erase'})
@@ -193,22 +282,39 @@ document.addEventListener('click',e=>{
  if('idx' in b.dataset){
   for(const el of b.parentNode.children)el.setAttribute('aria-pressed',el===b)
   if(fx&&window.Motion)Motion.animate(b,{scale:[.97,1.04,1]},{duration:.24})
-  if(b.parentNode.dataset.kind==='prefer'){
+  cue('pick')
+  const kind=b.parentNode.dataset.kind
+  if(kind==='sound'){
+   choice=+b.dataset.idx
+   $('#duelVote').innerHTML=ballot(s.options,'creative','2 / 2 · Was ist kreativer?')+go('vote','Urteil abgeben · +5 XP','scales','primary')
+   pulse($('#duelVote'));cue('clash')
+  }
+  if(kind==='prefer'){
    choice=+b.dataset.idx
    $('#quiz').innerHTML=ballot(s.quiz.options,'guess','Welche Antwort stammt von der KI?')+go('guess','Auflösen','robot','primary')
   }
+  if(kind==='prefer'){pulse($('#quiz'));cue('bot')}
   return
  }
  const a=b.dataset.go
  if(!a)return
  if(/^\d+$/.test(a))return nav(a)
+ if(a==='again'){preview='';sample=null;paint();$('#submission input').focus();cue('flip');return}
+ if(a==='write'){judge=false;writing=true;paint();cue('flip');$('#submission input')?.focus();return}
+ if(a==='timer'){preview=$('#submission input').value;sample=null;return load({action:'timer'})}
+ if(a==='beat'){
+   if(b.classList.contains('jam'))return stopBeat()
+   if(muted)return error('Schalte oben den Ton ein, um den Beat zu hören.')
+   cue('beat');b.innerHTML=icon('pause')+' Beat stoppen';b.classList.add('jam')
+   beatID=setInterval(()=>pulse(b),625);return
+ }
  if(a==='rank')return nav('rank')
  if(a==='retry')return load({},true)
  if(a==='judge')return load({action:'judge'})
  if(a==='back'){judge=false;paint();return}
  if(a==='guess')return vote('guess')<0?error('Wähle die KI-Antwort.'):load({action:'guess',choice,guess:vote('guess')})
  if(a==='vote'){
-  const sound=vote('sound'),creative=vote('creative')
+  const sound=choice??-1,creative=vote('creative')
   if(Math.min(sound,creative)<0)return error('Bitte beide Fragen beantworten.')
   return load({action:a,pair:s.pair,sound,creative})
  }
@@ -216,6 +322,17 @@ document.addEventListener('click',e=>{
  if(a.startsWith('report')&&confirm('Beitrag melden?'))return load({action:'report',index:+a.slice(-1),pair:s.pair})
  if(a==='share'||a==='save')story(a==='share').catch(e=>{if(e.name!=='AbortError')error('Bitte PNG speichern.')})
 })
+document.addEventListener('input',e=>{
+ if(e.target.matches('#submission input')){
+  preview=e.target.value
+  if($('#liveLine'))$('#liveLine').textContent=preview||'…'
+  if(sample){sample=null;$('#submission .result')?.remove()}
+ }
+})
+document.addEventListener('click',e=>{
+ if(e.target.closest('summary'))cue('flip')
+ if(e.target.closest('#submission button,#info,#points,[data-go],[data-path]'))cue('pick')
+},true)
 window.onhashchange=()=>{scrollTo(0,0);load()}
 if(fx)document.addEventListener('pointerdown',e=>{
  const b=e.target.closest('button:not(.card)')
