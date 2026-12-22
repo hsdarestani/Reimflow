@@ -30,3 +30,22 @@ class TestArena(unittest.TestCase):
     res=self.call('b','report',index=i,pair=r['pair'])[1]
     self.assertNotIn('Worte',res['options'])
     self.assertNotIn('Worte',self.enter('c','Sätze')[1]['options'])
+ def test_release(self):
+    self.call('a','submit',answer='Reim im Büro',battle=True,reuse=True)
+    data=dict(action='review',state='approved',id=1)
+    self.assertEqual(arena.run(self.db,'admin',data)[0],403)
+    self.assertEqual(arena.run(self.db,'admin',data,True)[0],409)
+    for u in 'bcdef':
+        r=self.call(u,'judge')[1]
+        self.assertNotIn('Michelin Pilot',r['options'])
+        self.call(u,'vote',pair=r['pair'],sound=1,creative=0)
+    self.assertEqual(arena.run(self.db,'admin',data,True)[0],200)
+    self.assertEqual(len(self.call('g','search',query='PIRELLI ZERO')[1]['items']),1)
+    self.call('a','erase')
+    self.assertFalse(self.call('g','search',query='Pirelli Zero')[1]['items'])
+ def test_ai(self):
+    self.call('a','submit',answer='Mein Rauch',battle=True,round=9)
+    q=self.call('b',round=9)[1]['quiz']
+    self.assertIsNone(q['side'])
+    self.assertIn('Mein Rauch',q['options'])
+    self.assertIsNotNone(self.call('b','guess',round=9,guess=0,choice=1)[1]['quiz']['side'])

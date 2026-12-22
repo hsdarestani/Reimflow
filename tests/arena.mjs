@@ -10,7 +10,9 @@ for(const width of [390,1280]){
  page.setDefaultTimeout(12000)
  await page.goto(host+(process.env.ARENA_URL?'/':'/assets/arena/'))
  await page.waitForSelector('form')
- assert(await page.evaluate(()=>!!window.anime&&!!window.confetti&&!!window.lucide&&document.querySelector('#mic').naturalWidth>0))
+ await page.waitForFunction(()=>document.querySelector(".duel")?.naturalWidth>0)
+ assert.equal(await page.locator(".card").count(),5)
+ assert(await page.evaluate(()=>!!window.Motion&&!!window.confetti&&!!window.VanillaTilt&&document.querySelector('.duel').naturalWidth>0))
  await page.evaluate(()=>document.fonts.ready)
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await page.fill('input[type=text]','Michelin Pilot')
@@ -42,3 +44,4 @@ for(const width of [390,1280]){
  await page.close()
 }
 }finally{await b.close()}
+

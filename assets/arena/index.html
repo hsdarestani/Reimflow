@@ -1,12 +1,16 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ReimFlow • Beat SadiQ</title><meta name="theme-color" content="#141318"><link rel="icon" href="/assets/arena/Studio.png">
-<base href="/assets/arena/"><link rel="stylesheet" href="arena.css">
-<script defer src="anime.js"></script><script defer src="confetti.js"></script><script defer src="lucide.js"></script><script defer src="arena.js"></script></head>
-<body><header><a class="brand" href="/arena/"><i data-lucide="audio-lines"></i>ReimFlow</a><nav><b>Arena</b><a href="/assets/studio/#suche">Studio ↗</a></nav><button id="info" aria-label="Spielregeln und Datenschutz"><i data-lucide="circle-help"></i></button></header>
-<main><section class="poster"><div class="label"><span></span> ARENA &nbsp; / &nbsp; PILOT 01</div><h1>BEAT<br><em>SadiQ</em></h1>
-<img id="mic" src="Studio.png" alt=""><img id="fire" src="Fire.png" alt="">
-<p>Ein Begriff. Dein Reim.<br>Wer hat die besseren Bars?</p><div class="notch"></div><div class="ticket"><div class="barcode"></div>RF • 001</div></section>
-<section class="game"><div class="tabs" aria-label="Runden"></div><article aria-live="polite">Arena wird geladen …</article><p role="alert" id="err"></p></section></main>
-<footer><span>REIMFLOW &nbsp; / &nbsp; ARENA</span><button id="privacy">Daten & Spielregeln</button><a href="/assets/studio/#suche">Direkt zur Reimsuche ↗</a></footer>
-<dialog><button id="close" aria-label="Schließen">×</button><h2>So geht’s</h2><p>Drei Runden, kein Zeitdruck. Vergleiche deinen Reim mit einem redaktionellen Beispiel. SadiQ hat diese Antworten nicht persönlich eingereicht.</p><p>Die Vokalanalyse vergleicht geschätzte Laute vom Ende her. Sie bewertet weder Flow noch Kreativität. Andere stimmen ohne Namen ab.</p><p>Im Battle sehen andere deinen Beitrag. Bitte nur eigene Texte und keine persönlichen Daten. Wir speichern Beitrag, Stimmen und Freigabe mit einer zufälligen Browserkennung. Ohne Freigabe bleibt dein Beitrag im Spiel. Eine Freigabe erlaubt die Prüfung für die Reimsuche, keine automatische Veröffentlichung.</p><p>Das Cookie gilt 30 Tage. Lösche deine Beiträge vor dem Entfernen der Cookies, sonst kann der Browser sie nicht mehr zuordnen.</p><button id="erase">Meine Arena-Daten löschen</button><p><a href="credits.txt">Grafiken, Schriftarten und Bibliotheken</a></p></dialog>
+<title>ReimFlow • Beat SadiQ</title><meta name="theme-color" content="#101011">
+<base href="/assets/arena/"><link rel="preload" href="duel.webp" as="image"><link rel="preload" href="modes.webp" as="image"><link rel="stylesheet" href="animate.min.css"><link rel="stylesheet" href="icons/style.css"><link rel="stylesheet" href="arena.css">
+<script defer src="motion.js"></script><script defer src="tilt.js"></script><script defer src="confetti.js"></script><script defer src="arena.js"></script></head>
+<body><header><a class="brand" href="/"><i class="ph-bold ph-waveform"></i>ReimFlow</a><nav><button data-path="" class="sel">Arena</button><button data-path="rank">Liga</button><a href="/assets/studio/#suche">Studio <i class="ph-bold ph-arrow-up-right"></i></a></nav><button id="points" data-path="me"><i class="ph-bold ph-lightning"></i> <span>0 XP</span></button></header>
+<main><section id="cover"></section><section id="play" aria-live="polite">Arena wird geladen …</section></main>
+<p role="alert" id="err"></p>
+<section id="shelf"></section>
+<footer><span>REIMFLOW / ARENA</span><button id="info">Regeln & Daten</button><button data-path="admin">Regie</button><a href="/assets/studio/#suche">Studio ↗</a></footer>
+<dialog id="rules"><button id="close" aria-label="Schließen">×</button><h2>Dein Spiel</h2>
+<p>Im Training speichern wir keine Antworten. Wer im Battle mitspielt, zeigt anderen seinen Beitrag ohne Namen. Bei „Human vs. AI“ treten echte Einsendungen gegen vorab verfasste KI-Texte an. Für die eigenen Beiträge erhältst du 10 XP und 2 XP je passendem Endvokal, maximal 20 XP. Eine Abstimmung bringt 5 XP und ein richtiger KI-Tipp 10 XP. Die Redaktion vergibt für freigegebene Reime 20 zusätzliche XP.</p>
+<p>Der Klangvergleich ist eine Schätzung, kein Urteil über den Flow. SadiQs persönliche Antworten werden nur bei bestätigten Gastaufgaben angezeigt. Alle anderen Beispiele stammen aus der Redaktion.</p>
+<p>Beiträge, Bewertungen und Einstellungen bleiben unter einer zufälligen Browserkennung gespeichert. Keine persönlichen Daten eingeben. Nur eigene Texte verwenden. Die Freigabe zur Reimsuche ist freiwillig und erlaubt eine redaktionelle Prüfung und Anzeige im Studio. Private Entwürfe bleiben getrennt.</p>
+<p>Das Cookie gilt 30 Tage. Vor dem Löschen der Cookies kannst du hier deine Arena-Daten entfernen. Bereits geteilte Bilder bleiben davon unberührt.</p>
+<button id="erase">Meine Arena-Daten löschen</button><p><a href="credits.txt">Schriften, Symbole und Animationen ↗</a></p></dialog>
 </body></html>
