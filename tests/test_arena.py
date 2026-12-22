@@ -49,3 +49,18 @@ class TestArena(unittest.TestCase):
     self.assertIsNone(q['side'])
     self.assertIn('Mein Rauch',q['options'])
     self.assertIsNotNone(self.call('b','guess',round=9,guess=0,choice=1)[1]['quiz']['side'])
+ def test_moderation_session(self):
+    import platform_api as p, tempfile, pathlib
+    from unittest.mock import patch, Mock
+    with tempfile.TemporaryDirectory() as d, patch.object(p,'DATABASE',d+'/game.db'), patch.object(p,'MEDIA_DIR',pathlib.Path(d)):
+        p.initialize()
+        with p.connection() as c:
+            c.execute("INSERT INTO rf_users(id,username,email,display_name,role,password_hash,created_at) VALUES(1,'editor','editor@example.org','editor','admin','unused',0)")
+        h=Mock(command='POST',path='/api/platform/arena',client_address=('127.0.0.1',1))
+        h.headers={'Content-Type':'application/json','X-Reimflow-Client':'1','X-Arena':'1','Cookie':'__Host-arena='+'b'*64}
+        h.read_json.return_value={'action':'manage'}
+        p.handle(h)
+        self.assertEqual(h.send_json.call_args.args[0],403)
+        h.headers['Cookie']+='; rf_session='+p.new_session(1)
+        p.handle(h)
+        self.assertEqual(h.send_json.call_args.args[0],200)

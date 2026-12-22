@@ -39,6 +39,20 @@ for(const width of [390,1280]){
  }
  await page.click('.tabs button:nth-child(2)')
  await page.getByText('Beton',{exact:true}).waitFor()
+ if(!process.env.ARENA_URL){
+   for(const name of ['Reim Battle','Impossible Rhymes','Finish My Bar','Human vs. AI','Daily Drop','Beat SadiQ']){
+     await page.locator('#shelf button').filter({hasText:name}).click()
+     await page.waitForFunction(title=>document.querySelector('h1')?.textContent===title,name)
+     await page.waitForSelector('#submission')
+     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   }
+   await page.click('[data-path=rank]')
+   await page.waitForSelector('#public')
+   await page.check('#public')
+   await page.waitForSelector('#public:checked')
+   await page.click('#points')
+   await page.waitForSelector('#pro')
+ }
  assert.deepEqual(errors,[])
  console.log('Arena browser OK',host,width)
  await page.close()

@@ -499,6 +499,10 @@ def handle(h):
     if not path.startswith("/api/platform/"):
         return False
     is_ecosystem = path.startswith("/api/platform/ec/")
+    if path == "/api/platform/arena" and h.command == "GET":
+        import arena
+        arena.handle(h, DATABASE)
+        return True
     if h.command == "GET":
         if is_ecosystem:
             ecosystem.handle(h, sys.modules[__name__], path)
@@ -545,6 +549,10 @@ def handle(h):
         respond(h, 429, {"error": "RATE_LIMIT"})
         return True
     try:
+        if path == "/api/platform/arena":
+            import arena
+            arena.handle(h, DATABASE)
+            return True
         if is_ecosystem:
             ecosystem.handle(h, sys.modules[__name__], path)
             return True
@@ -895,3 +903,4 @@ def handle(h):
 if __name__ == "__main__":
     initialize()
     print("Platform database is ready:", DATABASE)
+

@@ -14,7 +14,7 @@ const go=(a,l,i='',cls='')=>'<button type="button" class="'+cls+'" data-go="'+es
 const path=()=>location.hash.slice(1)
 const num=()=>/^\d+$/.test(path())?Math.max(0,+path()-1):0
 const post=async data=>{
- const res=await fetch('/api/arena',data?{method:'POST',headers:{'Content-Type':'application/json','X-Arena':'1'},body:JSON.stringify(data)}:{cache:'no-store'})
+ const res=await fetch(path()==='admin'?'/api/platform/arena':'/api/arena',data?{method:'POST',headers:{'Content-Type':'application/json','X-Arena':'1','X-Reimflow-Client':'1'},body:JSON.stringify(data)}:{cache:'no-store'})
  const value=await res.json()
  if(!res.ok)throw Error(value.message||value.error||'Bitte später erneut versuchen.')
  return value
@@ -26,7 +26,7 @@ async function load(data={},init=false){
  busy=true;error('');const prev=path()
  document.querySelectorAll('button').forEach(b=>b.disabled=true)
  try{
-   if(init)s=await post()
+   if(init||path()==='admin'&&!s?.admin)s=await post()
    let a=data.action
    if(a==='erase'){$('#rules').close();history.replaceState(null,'','/');s=await post(data);judge=false;adminView=null}
    else if(path()==='admin'&&s.admin){adminView=await post({action:'manage',...data})}
